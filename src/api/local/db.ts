@@ -9,35 +9,27 @@ type Data = {
 type Db = {
   data: Data;
   error: Error | null;
-  update: (data: Data) => void;
-};
-
-const updateData = (data: Data) => {
-  localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
-
-  return data;
+  update: () => void;
 };
 
 export const initDB = (): Db => {
-  const data = localStorage.getItem(LOCAL_STORE_KEY);
+  const json = localStorage.getItem(LOCAL_STORE_KEY);
 
-  if (data) {
-    return {
-      data: JSON.parse(data),
-      error: null,
-      update: updateData,
-    };
+  const data = json
+    ? JSON.parse(json)
+    : {
+        projects: [],
+      };
+
+  if (!json) {
+    localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
   }
 
-  const defaultData: Data = {
-    projects: [],
-  };
-
-  localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(defaultData));
-
   return {
-    data: defaultData,
+    data,
     error: null,
-    update: updateData,
+    update: () => {
+      localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
+    },
   };
 };

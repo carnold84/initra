@@ -1,5 +1,8 @@
+import { redirect, useNavigate } from "@tanstack/react-router";
+import { CheckCircle2 } from "lucide-react";
 import type { ComponentProps, SubmitEvent } from "react";
-import type { CreateProjectInput } from "@/api/contracts";
+import type { CreateProjectInput, Project } from "@/api/contracts";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,26 +25,21 @@ export function CreateProjectDialog({
 }: {
   renderTrigger: ComponentProps<typeof DialogTrigger>["render"];
 }) {
-  const { isPending, isSuccess, isError, mutate } = useCreateProject();
-  console.log(isPending, isSuccess, isError);
+  const { error, isPending, isError, mutate } = useCreateProject();
+  const navigation = useNavigate();
 
   const handleSubmit = (evt: SubmitEvent<HTMLFormElement>) => {
-    console.log("handleSubmit");
     evt.preventDefault();
 
     const data = new FormData(evt.currentTarget);
-    console.log("data", data);
     const input: CreateProjectInput = {
-      name: data.get("name") as string,
       description: data.get("description") as string | null,
+      name: data.get("name") as string,
     };
 
     mutate(input, {
-      onSuccess: () => {
-        console.log("Project created successfully!");
-      },
-      onError: (error) => {
-        console.error("Error creating project:", error);
+      onSuccess: (project: Project) => {
+        navigation({ href: `/projects/${project.id}`, replace: true });
       },
     });
   };
@@ -59,6 +57,12 @@ export function CreateProjectDialog({
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
+            {isError && (
+              <Alert variant="destructive">
+                <CheckCircle2 />
+                <AlertTitle>{error.message}</AlertTitle>
+              </Alert>
+            )}
             <Field>
               <Label htmlFor="name">Name</Label>
               <Input

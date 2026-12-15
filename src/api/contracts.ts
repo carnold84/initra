@@ -21,6 +21,7 @@ export type UpdateProjectInput = {
 export type Api = {
   createProject(input: CreateProjectInput): Promise<Project>;
   deleteProject(projectId: string): Promise<Project>;
+  getProject(projectId: string): Promise<Project>;
   getProjects(): Promise<Project[]>;
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project>;
 };

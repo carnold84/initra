@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { FolderCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,13 +10,29 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { projectsQueryOptions } from "@/features/projects/api";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
 
 export const Route = createFileRoute("/")({
-  component: HomeComponent,
+  component: IndexComponent,
+  loader: ({ context: { queryClient } }) => {
+    return queryClient
+      .query({
+        ...projectsQueryOptions,
+        staleTime: "static",
+      })
+      .then((data) => {
+        if (data.length > 0) {
+          throw redirect({ href: `/projects/${data[0].id}`, replace: true });
+        }
+      });
+  },
+  onCatch: (error) => {
+    console.error("Error loading projects", error);
+  },
 });
 
-function HomeComponent() {
+function IndexComponent() {
   return (
     <div className="flex grow h-full w-full justify-center items-center">
       <Card className="max-w-sm">

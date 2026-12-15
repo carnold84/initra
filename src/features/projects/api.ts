@@ -9,13 +9,7 @@ import { api } from "@/lib/api";
 export async function createProject(
   data: CreateProjectInput,
 ): Promise<Project> {
-  const response = await api.createProject(data);
-
-  if (!response) {
-    throw new Error("Failed to create project.");
-  }
-
-  return response;
+  return await api.createProject(data);
 }
 
 export const createProjectMutationOptions = mutationOptions({
@@ -27,16 +21,21 @@ export const useCreateProject = () => {
 };
 
 export async function getProjects(): Promise<Project[]> {
-  const response = await api.getProjects();
-
-  if (!response) {
-    throw new Error("Failed to fetch projects.");
-  }
-
-  return response;
+  return await api.getProjects();
 }
 
 export const projectsQueryOptions = queryOptions({
   queryKey: ["projects"],
   queryFn: () => getProjects(),
 });
+
+export async function getProject(projectId: string): Promise<Project> {
+  return await api.getProject(projectId);
+}
+
+export const projectQueryOptions = (projectId: string) => {
+  return queryOptions({
+    queryKey: ["project", projectId],
+    queryFn: () => getProject(projectId),
+  });
+};

@@ -33,12 +33,8 @@ export const createLocalApi = (): Api => {
           updated_at: new Date().toISOString(),
         };
 
-        const data = {
-          ...db.data,
-          projects: [...db.data.projects, createdProject],
-        };
-
-        db.update(data);
+        db.data.projects.push(createdProject);
+        db.update();
 
         setTimeout(() => {
           resolve(createdProject);
@@ -61,16 +57,32 @@ export const createLocalApi = (): Api => {
           return;
         }
 
-        const updatedProjects = db.data.projects.filter(
+        db.data.projects = db.data.projects.filter(
           (p: Project) => p.id !== projectId,
         );
-        const data = {
-          ...db.data,
-          projects: updatedProjects,
-        };
-        db.update(data);
+        db.update();
         setTimeout(() => {
           resolve(deletedProject);
+        }, TIME_OUT_MS);
+      });
+    },
+    getProject: (projectId: string): Promise<Project> => {
+      return new Promise((resolve, reject) => {
+        if (db.error) {
+          reject(db.error);
+        }
+
+        const project = db.data.projects.find(
+          (p: Project) => p.id === projectId,
+        );
+
+        if (!project) {
+          reject(new Error("Project not found."));
+          return;
+        }
+
+        setTimeout(() => {
+          resolve(project);
         }, TIME_OUT_MS);
       });
     },
@@ -110,18 +122,14 @@ export const createLocalApi = (): Api => {
           updated_at: new Date().toISOString(),
         };
 
-        const data = {
-          ...db.data,
-          projects: db.data.projects.map((p: Project) => {
-            if (p.id === projectId) {
-              return updatedProject;
-            }
+        db.data.projects = db.data.projects.map((p: Project) => {
+          if (p.id === projectId) {
+            return updatedProject;
+          }
 
-            return p;
-          }),
-        };
-
-        db.update(data);
+          return p;
+        });
+        db.update();
 
         setTimeout(() => {
           resolve(updatedProject);
