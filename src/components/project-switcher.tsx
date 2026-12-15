@@ -2,7 +2,7 @@
 
 import { Check, ChevronsUpDown, GalleryVerticalEnd } from "lucide-react";
 import * as React from "react";
-
+import type { Project } from "@/api/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,16 +13,20 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar";
+} from "@/components/ui/sidebar/sidebar";
 
 export function ProjectSwitcher({
-  projects,
   defaultProject,
+  projects,
 }: {
-  projects: string[];
   defaultProject: string;
+  projects: Project[];
 }) {
-  const [selectedProject, setSelectedProject] = React.useState(defaultProject);
+  const [selectedProjectId, setSelectedProjectId] =
+    React.useState(defaultProject);
+  const selectedProject = projects.find(
+    (project) => project.id === selectedProjectId,
+  );
 
   return (
     <SidebarMenu>
@@ -38,8 +42,7 @@ export function ProjectSwitcher({
                   <GalleryVerticalEnd className="size-4" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-medium">Documentation</span>
-                  <span className="">v{selectedProject}</span>
+                  {selectedProject?.name}
                 </div>
                 <ChevronsUpDown className="ml-auto" />
               </SidebarMenuButton>
@@ -51,11 +54,12 @@ export function ProjectSwitcher({
           >
             {projects.map((project) => (
               <DropdownMenuItem
-                key={project}
-                onSelect={() => setSelectedProject(project)}
+                key={project.id}
+                onSelect={() => setSelectedProjectId(project.id)}
               >
-                v{project}{" "}
-                {project === selectedProject && <Check className="ml-auto" />}
+                {project.id === selectedProjectId && (
+                  <Check className="ml-auto" />
+                )}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
