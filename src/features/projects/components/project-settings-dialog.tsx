@@ -142,17 +142,19 @@ const ProjectSettings = ({
   );
 };
 
+export type ProjectSettingsProps = {
+  onOpenChange?: (open: boolean) => void;
+  open?: boolean;
+  projectId: string;
+  renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
+};
+
 export function ProjectSettingsDialog({
   onOpenChange,
   open,
   projectId,
   renderTrigger,
-}: {
-  onOpenChange?: (open: boolean) => void;
-  open?: boolean;
-  projectId: string;
-  renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
-}) {
+}: ProjectSettingsProps) {
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       {renderTrigger && <DialogTrigger render={renderTrigger} />}

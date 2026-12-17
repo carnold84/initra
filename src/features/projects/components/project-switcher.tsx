@@ -17,15 +17,17 @@ import {
 } from "@/components/ui/sidebar/sidebar";
 import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
 
+export type ProjectSwitcherProps = {
+  activeProjectId: string | undefined;
+  onChangeProject: (projectId: string) => void;
+  projects: Project[];
+};
+
 export function ProjectSwitcher({
   activeProjectId,
   onChangeProject,
   projects,
-}: {
-  activeProjectId?: string;
-  onChangeProject: (projectId: string) => void;
-  projects: Project[];
-}) {
+}: ProjectSwitcherProps) {
   const activeProject = projects.find(
     (project) => project.id === activeProjectId,
   );

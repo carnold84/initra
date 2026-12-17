@@ -20,15 +20,17 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useCreateProject } from "../api";
 
+export type CreateProjectDialogProps = {
+  onOpenChange?: (open: boolean) => void;
+  open?: boolean;
+  renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
+};
+
 export function CreateProjectDialog({
   onOpenChange,
   open,
   renderTrigger,
-}: {
-  onOpenChange?: (open: boolean) => void;
-  open?: boolean;
-  renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
-}) {
+}: CreateProjectDialogProps) {
   const { error, isPending, isError, mutate } = useCreateProject();
   const navigation = useNavigate();
 
