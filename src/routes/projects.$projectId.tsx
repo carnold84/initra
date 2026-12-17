@@ -1,10 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-  createFileRoute,
-  notFound,
-  redirect,
-  useParams,
-} from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -15,12 +10,13 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar/sidebar";
+import { Spinner } from "@/components/ui/spinner";
 import { projectQueryOptions } from "@/features/projects/api";
 
 export const Route = createFileRoute("/projects/$projectId")({
   component: ProjectComponent,
   loader: ({ context: { queryClient }, params: { projectId } }) => {
-    console.log(projectId);
+    console.log(`Loading project data for project ID: ${projectId}`);
     return queryClient.query({
       ...projectQueryOptions(projectId),
       staleTime: "static",
@@ -30,25 +26,29 @@ export const Route = createFileRoute("/projects/$projectId")({
     console.log(error);
     throw notFound();
   },
+  pendingComponent: Spinner,
 });
 
 function ProjectComponent() {
   const { projectId } = Route.useParams();
-  console.log(projectId);
-  const { data } = useSuspenseQuery(projectQueryOptions(projectId));
-  console.log(data);
+  const { data, isFetching, isLoading, isPending } = useSuspenseQuery(
+    projectQueryOptions(projectId),
+  );
+  console.log(isFetching, isLoading, isPending);
+
   if (!data) {
     return <div>Error</div>;
   }
+
   return (
     <div className="grow">
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
         <SidebarTrigger className="-ml-1" />
         <Separator className="mr-2 h-4 self-center!" orientation="vertical" />
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem className="hidden md:block">
-              <BreadcrumbLink href="#">Build Your Application</BreadcrumbLink>
+              <BreadcrumbLink href="#">{data.name}</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>
@@ -56,8 +56,9 @@ function ProjectComponent() {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
+        {isFetching && <div>Refreshing...</div>}
       </header>
-      <h3>Welcome Home!</h3>
+      <h3>{data.name}</h3>
     </div>
   );
 }

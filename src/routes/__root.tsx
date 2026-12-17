@@ -13,7 +13,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootComponent() {
   return (
     <>
-      <main className="bg-white flex flex-col dark:bg-neutral-900 min-h-screen">
+      <main className="flex min-h-screen flex-col bg-white dark:bg-neutral-900">
         <Outlet />
       </main>
       <TanStackRouterDevtools position="bottom-right" />

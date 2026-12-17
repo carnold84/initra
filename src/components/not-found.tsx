@@ -13,7 +13,7 @@ import {
 
 export function NotFound() {
   return (
-    <div className="flex grow h-full w-full justify-center items-center">
+    <div className="flex size-full grow items-center justify-center">
       <Card className="max-w-sm">
         <CardContent>
           <Empty>

@@ -11,6 +11,8 @@ const router = createRouter({
   context: {
     queryClient,
   },
+  defaultPendingMs: 200,
+  defaultPendingMinMs: 300,
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   defaultNotFoundComponent: NotFound,

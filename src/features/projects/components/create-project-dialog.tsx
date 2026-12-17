@@ -1,4 +1,4 @@
-import { redirect, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import type { ComponentProps, SubmitEvent } from "react";
 import type { CreateProjectInput, Project } from "@/api/contracts";
@@ -21,9 +21,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { useCreateProject } from "../api";
 
 export function CreateProjectDialog({
+  onOpenChange,
+  open,
   renderTrigger,
 }: {
-  renderTrigger: ComponentProps<typeof DialogTrigger>["render"];
+  onOpenChange?: (open: boolean) => void;
+  open?: boolean;
+  renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
 }) {
   const { error, isPending, isError, mutate } = useCreateProject();
   const navigation = useNavigate();
@@ -39,14 +43,15 @@ export function CreateProjectDialog({
 
     mutate(input, {
       onSuccess: (project: Project) => {
+        onOpenChange?.(false);
         navigation({ href: `/projects/${project.id}`, replace: true });
       },
     });
   };
 
   return (
-    <Dialog>
-      <DialogTrigger render={renderTrigger} />
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      {renderTrigger && <DialogTrigger render={renderTrigger} />}
       <DialogContent className="sm:max-w-sm">
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
           <DialogHeader>

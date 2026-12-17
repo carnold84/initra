@@ -3,9 +3,10 @@ import {
   createRootRouteWithContext,
   Link,
   Outlet,
+  useNavigate,
+  useParams,
 } from "@tanstack/react-router";
 import { ModeToggle } from "@/components/mode-toggle";
-import { ProjectSwitcher } from "@/components/project-switcher";
 import {
   Sidebar,
   SidebarContent,
@@ -20,6 +21,7 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar/sidebar";
 import { projectsQueryOptions } from "@/features/projects/api";
+import { ProjectSwitcher } from "@/features/projects/components/project-switcher";
 
 export type RouterContext = {
   queryClient: QueryClient;
@@ -35,14 +37,23 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
+  const navigate = useNavigate();
   const { data } = useSuspenseQuery(projectsQueryOptions);
+  const { projectId } = useParams({ from: "/projects/$projectId" });
+  const onChangeProject = (id: string) => {
+    navigate({ href: `/projects/${id}` });
+  };
 
   return (
     <div>
       <SidebarProvider>
         <Sidebar>
           <SidebarHeader>
-            <ProjectSwitcher defaultProject="Home" projects={data} />
+            <ProjectSwitcher
+              activeProjectId={projectId}
+              onChangeProject={onChangeProject}
+              projects={data}
+            />
           </SidebarHeader>
           <SidebarContent className="p-2">
             <SidebarGroup>

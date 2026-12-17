@@ -9,6 +9,17 @@
   "files": {
     "includes": ["!public", "!**/routeTree.gen.ts"]
   },
+  "linter": {
+    "rules": {
+      "nursery": {
+        "useTailwindShorthandClasses": "error",
+        "useTailwindSortedClasses": {
+          "level": "on",
+          "fix": "safe"
+        }
+      }
+    }
+  },
   "vcs": {
     "clientKind": "git",
     "enabled": true,
