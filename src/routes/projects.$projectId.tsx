@@ -1,13 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { LoadingScreen } from "@/components/loading-screen";
+import { NotFoundError } from "@/api/errors";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
-  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar/sidebar";
@@ -16,26 +14,25 @@ import { projectQueryOptions } from "@/features/projects/api";
 
 export const Route = createFileRoute("/projects/$projectId")({
   component: ProjectComponent,
-  loader: ({ context: { queryClient }, params: { projectId } }) => {
-    return queryClient.query({
-      ...projectQueryOptions(projectId),
-      staleTime: "static",
-    });
+  loader: async ({ context: { queryClient }, params: { projectId } }) => {
+    try {
+      return await queryClient.query({
+        ...projectQueryOptions(projectId),
+        staleTime: "static",
+      });
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        throw notFound();
+      }
+
+      throw error;
+    }
   },
-  onError: (error) => {
-    console.error(error);
-    throw notFound();
-  },
-  pendingComponent: LoadingScreen,
 });
 
 function ProjectComponent() {
   const { projectId } = Route.useParams();
   const { data, isFetching } = useSuspenseQuery(projectQueryOptions(projectId));
-
-  if (!data) {
-    return <div>Error</div>;
-  }
 
   return (
     <div className="grow">
@@ -45,12 +42,8 @@ function ProjectComponent() {
           <Separator className="mr-2 h-4 self-center!" orientation="vertical" />
           <Breadcrumb>
             <BreadcrumbList>
-              <BreadcrumbItem className="hidden md:block">
-                <BreadcrumbLink href="#">{data.name}</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
               <BreadcrumbItem>
-                <BreadcrumbPage>Data Fetching</BreadcrumbPage>
+                <BreadcrumbPage>{data.name}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>

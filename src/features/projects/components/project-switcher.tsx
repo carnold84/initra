@@ -46,7 +46,7 @@ export function ProjectSwitcher({
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
                 size="lg"
               >
                 <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
@@ -59,10 +59,7 @@ export function ProjectSwitcher({
               </SidebarMenuButton>
             }
           />
-          <DropdownMenuContent
-            align="start"
-            className="w-(--radix-dropdown-menu-trigger-width)"
-          >
+          <DropdownMenuContent align="start">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Projects</DropdownMenuLabel>
               {projects.map((project) => (

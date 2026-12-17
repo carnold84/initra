@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
-import type { ComponentProps, SubmitEvent } from "react";
-import type { CreateProjectInput, Project } from "@/api/contracts";
+import { CircleAlert } from "lucide-react";
+import { type ComponentProps, type SubmitEvent, useState } from "react";
+import { createProjectInputSchema } from "@/api/contracts";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,11 +14,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Field, FieldGroup } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useCreateProject } from "../api";
+
+type FieldErrors = Partial<
+  Record<"description" | "name", { message: string }[]>
+>;
 
 export type CreateProjectDialogProps = {
   onOpenChange?: (open: boolean) => void;
@@ -26,36 +30,78 @@ export type CreateProjectDialogProps = {
   renderTrigger?: ComponentProps<typeof DialogTrigger>["render"];
 };
 
+const readFormString = (data: FormData, key: string): string | null => {
+  const value = data.get(key);
+  return typeof value === "string" ? value : null;
+};
+
 export function CreateProjectDialog({
   onOpenChange,
   open,
   renderTrigger,
 }: CreateProjectDialogProps) {
-  const { error, isPending, isError, mutate } = useCreateProject();
-  const navigation = useNavigate();
+  const { error, isPending, isError, mutate, reset } = useCreateProject();
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const navigate = useNavigate();
+
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      reset();
+      setFieldErrors({});
+    }
+
+    onOpenChange?.(isOpen);
+  };
 
   const handleSubmit = (evt: SubmitEvent<HTMLFormElement>) => {
     evt.preventDefault();
 
     const data = new FormData(evt.currentTarget);
-    const input: CreateProjectInput = {
-      description: data.get("description") as string | null,
-      name: data.get("name") as string,
-    };
+    const result = createProjectInputSchema.safeParse({
+      description: readFormString(data, "description"),
+      name: readFormString(data, "name") ?? "",
+    });
 
-    mutate(input, {
-      onSuccess: (project: Project) => {
-        onOpenChange?.(false);
-        navigation({ href: `/projects/${project.id}`, replace: true });
+    if (!result.success) {
+      const errors: FieldErrors = {};
+
+      for (const issue of result.error.issues) {
+        const field = issue.path[0];
+
+        if (field === "name" || field === "description") {
+          errors[field] = [
+            ...(errors[field] ?? []),
+            { message: issue.message },
+          ];
+        }
+      }
+
+      setFieldErrors(errors);
+      return;
+    }
+
+    setFieldErrors({});
+    mutate(result.data, {
+      onSuccess: (project) => {
+        handleOpenChange(false);
+        void navigate({
+          params: { projectId: project.id },
+          replace: true,
+          to: "/projects/$projectId",
+        });
       },
     });
   };
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog onOpenChange={handleOpenChange} open={open}>
       {renderTrigger && <DialogTrigger render={renderTrigger} />}
       <DialogContent className="sm:max-w-sm">
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={handleSubmit}
+        >
           <DialogHeader>
             <DialogTitle>Create Project</DialogTitle>
             <DialogDescription>
@@ -66,28 +112,32 @@ export function CreateProjectDialog({
           <FieldGroup>
             {isError && (
               <Alert variant="destructive">
-                <CheckCircle2 />
+                <CircleAlert />
                 <AlertTitle>{error.message}</AlertTitle>
               </Alert>
             )}
-            <Field>
+            <Field data-invalid={Boolean(fieldErrors.name)}>
               <Label htmlFor="name">Name</Label>
               <Input
+                aria-invalid={Boolean(fieldErrors.name)}
                 disabled={isPending}
                 id="name"
                 name="name"
                 placeholder="Name for project"
                 required={true}
               />
+              <FieldError errors={fieldErrors.name} />
             </Field>
-            <Field>
+            <Field data-invalid={Boolean(fieldErrors.description)}>
               <Label htmlFor="description">Description</Label>
               <Input
+                aria-invalid={Boolean(fieldErrors.description)}
                 disabled={isPending}
                 id="description"
                 name="description"
                 placeholder="A brief description of what the project is, who it's for etc"
               />
+              <FieldError errors={fieldErrors.description} />
             </Field>
           </FieldGroup>
           <DialogFooter>

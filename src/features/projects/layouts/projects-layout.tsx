@@ -22,7 +22,7 @@ import { ProjectSwitcher } from "@/features/projects/components/project-switcher
 
 export type ProjectsLayoutProps = {
   data: Project[];
-  projectId: string;
+  projectId: string | undefined;
   onChangeProject: (projectId: string) => void;
 };
 
@@ -63,17 +63,19 @@ export function ProjectsLayout({
         </SidebarContent>
         <SidebarFooter className="flex-row">
           <ModeToggle />
-          <ProjectSettingsDialog
-            onOpenChange={(open: boolean) => setIsSettingsOpen(open)}
-            open={isSettingsOpen}
-            projectId={projectId}
-            renderTrigger={
-              <Button size="icon" variant="outline">
-                <Settings className="size-4" />
-                <span className="sr-only">Open Project Settings Dialog</span>
-              </Button>
-            }
-          />
+          {projectId && (
+            <ProjectSettingsDialog
+              onOpenChange={(open: boolean) => setIsSettingsOpen(open)}
+              open={isSettingsOpen}
+              projectId={projectId}
+              renderTrigger={
+                <Button size="icon" variant="outline">
+                  <Settings className="size-4" />
+                  <span className="sr-only">Open project settings</span>
+                </Button>
+              }
+            />
+          )}
         </SidebarFooter>
       </Sidebar>
       <main className="grow">

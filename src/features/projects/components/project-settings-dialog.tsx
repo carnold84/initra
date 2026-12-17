@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Trash } from "lucide-react";
+import { CircleAlert, Trash } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import type { Project } from "@/api/contracts";
 import { LoadingScreen } from "@/components/loading-screen";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,46 +29,63 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { projectsQueryOptions, useDeleteProject } from "../api";
+import { projectKeys, projectsQueryOptions, useDeleteProject } from "../api";
 
 function DeleteConfirmationDialog({
   onConfirmComplete,
   project,
-  projects,
 }: {
   onConfirmComplete: () => void;
   project: Project;
-  projects: Project[];
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { isPending, mutate } = useDeleteProject();
-  const navigation = useNavigate();
+  const { error, isError, isPending, mutate, reset } = useDeleteProject();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const handleDelete = () => {
     mutate(project.id, {
-      onSuccess: () => {
+      onSuccess: async () => {
         setIsOpen(false);
-        onConfirmComplete?.();
+        onConfirmComplete();
 
-        const nextProject = projects.find((p) => p.id !== project.id);
+        // The mutation has already removed the project from the cached list.
+        const [nextProject] =
+          queryClient.getQueryData(projectsQueryOptions.queryKey) ?? [];
 
-        if (nextProject) {
-          navigation({ href: `/projects/${nextProject.id}`, replace: true });
-        } else {
-          navigation({ href: "/", replace: true });
-        }
+        await (nextProject
+          ? navigate({
+              params: { projectId: nextProject.id },
+              replace: true,
+              to: "/projects/$projectId",
+            })
+          : navigate({ replace: true, to: "/" }));
+
+        // Only drop the deleted project's query once its page is gone.
+        queryClient.removeQueries({
+          exact: true,
+          queryKey: projectKeys.detail(project.id),
+        });
       },
     });
   };
 
   const onOpenChange = (open: boolean) => {
+    if (isPending) {
+      return;
+    }
+
+    if (!open) {
+      reset();
+    }
+
     setIsOpen(open);
   };
 
   return (
     <AlertDialog onOpenChange={onOpenChange} open={isOpen}>
       <AlertDialogTrigger
-        render={<Button variant="default">Delete Project</Button>}
+        render={<Button variant="destructive">Delete Project</Button>}
       />
       <AlertDialogPortal>
         <AlertDialogContent size="sm">
@@ -81,13 +99,27 @@ function DeleteConfirmationDialog({
               be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {isError && (
+            <Alert variant="destructive">
+              <CircleAlert />
+              <AlertTitle>{error.message}</AlertTitle>
+            </Alert>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel
-              render={<Button variant="outline">Cancel</Button>}
+              render={
+                <Button disabled={isPending} variant="outline">
+                  Cancel
+                </Button>
+              }
             />
             <AlertDialogAction
               render={
-                <Button onClick={handleDelete} variant="destructive">
+                <Button
+                  disabled={isPending}
+                  onClick={handleDelete}
+                  variant="destructive"
+                >
                   {isPending && <Spinner />} Yes, delete it
                 </Button>
               }
@@ -135,7 +167,6 @@ const ProjectSettings = ({
         <DeleteConfirmationDialog
           onConfirmComplete={handleConfirmComplete}
           project={project}
-          projects={projects}
         />
       </div>
     </div>

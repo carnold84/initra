@@ -1,140 +1,109 @@
-import type {
-  Api,
-  CreateProjectInput,
-  Project,
-  UpdateProjectInput,
+import type { z } from "zod";
+import {
+  type Api,
+  createProjectInputSchema,
+  type Project,
+  updateProjectInputSchema,
 } from "../contracts";
-import { TIME_OUT_MS } from "./constants";
-import { initDB } from "./db";
+import { NotFoundError, ValidationError } from "../errors";
+import { LOCAL_USER, TIME_OUT_MS } from "./constants";
+import { type Db, initDB } from "./db";
 
-const db = initDB();
+const parse = <T extends z.ZodType>(schema: T, input: unknown): z.output<T> => {
+  const result = schema.safeParse(input);
 
-export const createLocalApi = (): Api => {
-  return {
-    createProject: ({
-      description,
-      name,
-    }: CreateProjectInput): Promise<Project> => {
-      return new Promise((resolve, reject) => {
-        if (db.error) {
-          reject(db.error);
-          return;
+  if (!result.success) {
+    throw new ValidationError(
+      result.error.issues[0]?.message ?? "Invalid input.",
+    );
+  }
+
+  return result.data;
+};
+
+/**
+ * Creates an `Api` backed by browser storage. Responses are delayed to mimic
+ * a network round trip, and always return copies so callers never share
+ * references with the stored data.
+ */
+export const createLocalApi = (db: Db = initDB()): Api => {
+  const respond = <T>(fn: () => T): Promise<T> => {
+    return new Promise((resolve, reject) => {
+      if (db.error) {
+        reject(db.error);
+        return;
+      }
+
+      setTimeout(() => {
+        try {
+          resolve(structuredClone(fn()));
+        } catch (error) {
+          reject(error);
         }
+      }, TIME_OUT_MS);
+    });
+  };
 
+  const findProject = (projectId: string): Project => {
+    const project = db.data.projects.find((p) => p.id === projectId);
+
+    if (!project) {
+      throw new NotFoundError("Project not found.");
+    }
+
+    return project;
+  };
+
+  return {
+    createProject: (input) =>
+      respond(() => {
+        const { description, name } = parse(createProjectInputSchema, input);
+        const now = new Date().toISOString();
         const createdProject: Project = {
-          id: crypto.randomUUID(),
-          created_at: new Date().toISOString(),
+          created_at: now,
           description,
+          id: crypto.randomUUID(),
           name,
-          owner: {
-            id: crypto.randomUUID(),
-            name: "John Doe",
-          },
-          updated_at: new Date().toISOString(),
+          owner: { ...LOCAL_USER },
+          updated_at: now,
         };
 
-        db.data.projects.push(createdProject);
+        db.data.projects = [...db.data.projects, createdProject];
         db.update();
 
-        setTimeout(() => {
-          resolve(createdProject);
-        }, TIME_OUT_MS);
-      });
-    },
-    deleteProject: (projectId: string): Promise<Project> => {
-      return new Promise((resolve, reject) => {
-        if (db.error) {
-          reject(db.error);
-          return;
-        }
+        return createdProject;
+      }),
+    deleteProject: (projectId) =>
+      respond(() => {
+        const deletedProject = findProject(projectId);
 
-        const deletedProject = db.data.projects.find(
-          (p: Project) => p.id === projectId,
-        );
-
-        if (!deletedProject) {
-          reject(new Error("Project not found."));
-          return;
-        }
-
-        db.data.projects = db.data.projects.filter(
-          (p: Project) => p.id !== projectId,
-        );
+        db.data.projects = db.data.projects.filter((p) => p.id !== projectId);
         db.update();
-        setTimeout(() => {
-          resolve(deletedProject);
-        }, TIME_OUT_MS);
-      });
-    },
-    getProject: (projectId: string): Promise<Project> => {
-      return new Promise((resolve, reject) => {
-        if (db.error) {
-          reject(db.error);
-        }
 
-        const project = db.data.projects.find(
-          (p: Project) => p.id === projectId,
-        );
-
-        if (!project) {
-          reject(new Error("Project not found."));
-          return;
-        }
-
-        setTimeout(() => {
-          resolve(project);
-        }, TIME_OUT_MS);
-      });
-    },
-    getProjects: (): Promise<Project[]> => {
-      return new Promise((resolve, reject) => {
-        if (db.error) {
-          reject(db.error);
-        }
-
-        setTimeout(() => {
-          resolve(db.data.projects);
-        }, TIME_OUT_MS);
-      });
-    },
-    updateProject: (
-      projectId: string,
-      { description, name }: UpdateProjectInput,
-    ): Promise<Project> => {
-      return new Promise((resolve, reject) => {
-        if (db.error) {
-          reject(db.error);
-        }
-
-        const project = db.data.projects.find(
-          (p: Project) => p.id === projectId,
-        );
-
-        if (!project) {
-          reject(new Error("Project not found."));
-          return;
-        }
-
+        return deletedProject;
+      }),
+    getProject: (projectId) => respond(() => findProject(projectId)),
+    getProjects: () => respond(() => db.data.projects),
+    updateProject: (projectId, input) =>
+      respond(() => {
+        const project = findProject(projectId);
+        const changes = parse(updateProjectInputSchema, input);
         const updatedProject: Project = {
           ...project,
-          description,
-          name: name ?? project.name,
+          description:
+            changes.description === undefined
+              ? project.description
+              : changes.description,
+          name: changes.name ?? project.name,
           updated_at: new Date().toISOString(),
         };
 
-        db.data.projects = db.data.projects.map((p: Project) => {
-          if (p.id === projectId) {
-            return updatedProject;
-          }
-
-          return p;
-        });
+        db.data.projects = db.data.projects.map((p) =>
+          p.id === projectId ? updatedProject : p,
+        );
         db.update();
 
-        setTimeout(() => {
-          resolve(updatedProject);
-        }, TIME_OUT_MS);
-      });
-    },
+        return updatedProject;
+      }),
   };
 };

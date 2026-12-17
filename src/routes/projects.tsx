@@ -1,18 +1,14 @@
-import { type QueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import {
-  createRootRouteWithContext,
+  createFileRoute,
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
 import { ProjectsLayout } from "@/features/projects";
 import { projectsQueryOptions } from "@/features/projects/api";
 
-export type RouterContext = {
-  queryClient: QueryClient;
-};
-
-export const Route = createRootRouteWithContext<RouterContext>()({
-  component: RootComponent,
+export const Route = createFileRoute("/projects")({
+  component: ProjectsComponent,
   loader: ({ context: { queryClient } }) =>
     queryClient.query({
       ...projectsQueryOptions,
@@ -20,12 +16,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     }),
 });
 
-function RootComponent() {
+function ProjectsComponent() {
   const navigate = useNavigate();
   const { data } = useSuspenseQuery(projectsQueryOptions);
-  const { projectId } = useParams({ from: "/projects/$projectId" });
+  const { projectId } = useParams({ strict: false });
   const onChangeProject = (id: string) => {
-    navigate({ href: `/projects/${id}` });
+    void navigate({ params: { projectId: id }, to: "/projects/$projectId" });
   };
 
   return (

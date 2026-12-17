@@ -22,19 +22,22 @@ export const Route = createFileRoute("/")({
         staleTime: "static",
       })
       .then((data) => {
-        if (data.length > 0) {
-          throw redirect({ href: `/projects/${data[0].id}`, replace: true });
+        const [firstProject] = data;
+
+        if (firstProject) {
+          throw redirect({
+            params: { projectId: firstProject.id },
+            replace: true,
+            to: "/projects/$projectId",
+          });
         }
       });
-  },
-  onCatch: (error) => {
-    console.error("Error loading projects", error);
   },
 });
 
 function IndexComponent() {
   return (
-    <div className="flex size-full grow items-center justify-center">
+    <main className="flex size-full grow items-center justify-center">
       <Card className="max-w-sm">
         <CardContent>
           <Empty>
@@ -56,6 +59,6 @@ function IndexComponent() {
           </Empty>
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

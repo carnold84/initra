@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute()({
+export const Route = createFileRoute("/projects/")({
   beforeLoad: () => {
-    throw redirect({ href: "/", replace: true });
+    throw redirect({ replace: true, to: "/" });
   },
 });

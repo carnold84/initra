@@ -4,10 +4,32 @@
     <meta charset="UTF-8" />
     <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>vite-project</title>
+    <title>Planning App</title>
+    <script>
+      // Apply the saved theme before first paint. Keep in sync with
+      // src/hooks/use-theme.ts.
+      (() => {
+        let theme = "system";
+        try {
+          const stored = localStorage.getItem("planning-app-theme");
+          if (stored === "dark" || stored === "light") {
+            theme = stored;
+          }
+        } catch {
+          // Storage can be unavailable (e.g. blocked cookies); use the OS theme.
+        }
+        if (theme === "system") {
+          theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        }
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script src="/src/main.tsx" type="module" ></script>
+    <script src="/src/main.tsx" type="module"></script>
   </body>
 </html>

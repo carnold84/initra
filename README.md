@@ -1,35 +1,41 @@
-# React + TypeScript + Vite
+# Planning App
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A React and TypeScript app for organizing work into projects. It is built with Vite, TanStack Router, TanStack Query, Base UI (via shadcn) and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Getting started
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Scripts
+
+| Script            | What it does                                |
+| ----------------- | ------------------------------------------- |
+| `pnpm dev`        | Start the development server                |
+| `pnpm build`      | Typecheck and build for production          |
+| `pnpm preview`    | Serve the production build                  |
+| `pnpm typecheck`  | Run the TypeScript compiler                 |
+| `pnpm lint`       | Check formatting and lint rules (read-only) |
+| `pnpm lint:fix`   | Apply safe formatting and lint fixes        |
+| `pnpm test`       | Run the unit tests once                     |
+| `pnpm test:watch` | Run the unit tests in watch mode            |
+
+## Data
+
+There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects in `localStorage` under `planning-app-store` and adds a short delay to mimic a network round trip.
+
+- Input is validated with the zod schemas in `src/api/contracts.ts`.
+- Missing projects reject with `NotFoundError`, and invalid input rejects with `ValidationError` (`src/api/errors.ts`).
+- If stored data is unreadable, every call fails and the stored value is left untouched so it can be recovered. To start over, clear the `planning-app-store` key in your browser's storage.
+
+To add a real backend, implement `Api` and swap it in `src/lib/api.ts`.
+
+## Project layout
+
+- `src/api/`: the API contract and its local implementation
+- `src/components/`: shared components; `ui/` holds the shadcn primitives
+- `src/features/`: feature code, such as projects' queries, mutations and dialogs
+- `src/hooks/`: shared hooks, including the theme store
+- `src/routes/`: file-based routes; `src/routeTree.gen.ts` is generated, so don't edit it

@@ -1,35 +1,62 @@
-import type { Project } from "../contracts";
+import { z } from "zod";
+import { type Project, projectSchema } from "../contracts";
+import { LOCAL_STORE_KEY } from "./constants";
 
-const LOCAL_STORE_KEY = "planning-app-store";
+const dataSchema = z.object({
+  projects: z.array(projectSchema),
+});
 
 type Data = {
   projects: Project[];
 };
 
-type Db = {
+export type Db = {
   data: Data;
+  /** Set when the stored data could not be read; all API calls then fail. */
   error: Error | null;
   update: () => void;
 };
 
-export const initDB = (): Db => {
-  const json = localStorage.getItem(LOCAL_STORE_KEY);
+const readData = (storage: Storage): { data: Data; error: Error | null } => {
+  const json = storage.getItem(LOCAL_STORE_KEY);
 
-  const data = json
-    ? JSON.parse(json)
-    : {
-        projects: [],
-      };
-
-  if (!json) {
-    localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
+  if (json === null) {
+    const data: Data = { projects: [] };
+    storage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
+    return { data, error: null };
   }
+
+  try {
+    const result = dataSchema.safeParse(JSON.parse(json));
+
+    if (!result.success) {
+      return {
+        data: { projects: [] },
+        error: new Error("Stored project data is invalid."),
+      };
+    }
+
+    return { data: result.data, error: null };
+  } catch {
+    return {
+      data: { projects: [] },
+      error: new Error("Stored project data could not be read."),
+    };
+  }
+};
+
+/**
+ * Loads the local database from storage. Invalid stored data is never
+ * overwritten: `error` is set instead so the user's data can be recovered.
+ */
+export const initDB = (storage: Storage = localStorage): Db => {
+  const { data, error } = readData(storage);
 
   return {
     data,
-    error: null,
+    error,
     update: () => {
-      localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
+      storage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
     },
   };
 };
