@@ -14,10 +14,28 @@ export async function createProject(
 
 export const createProjectMutationOptions = mutationOptions({
   mutationFn: createProject,
+  onSuccess: (_data, _variables, _onMutateResult, context) => {
+    void context.client.invalidateQueries();
+  },
 });
 
 export const useCreateProject = () => {
   return useMutation(createProjectMutationOptions);
+};
+
+export async function deleteProject(projectId: string): Promise<Project> {
+  return await api.deleteProject(projectId);
+}
+
+export const deleteProjectMutationOptions = mutationOptions({
+  mutationFn: deleteProject,
+  onSuccess: (_data, _variables, _onMutateResult, context) => {
+    void context.client.invalidateQueries();
+  },
+});
+
+export const useDeleteProject = () => {
+  return useMutation(deleteProjectMutationOptions);
 };
 
 export async function getProjects(): Promise<Project[]> {

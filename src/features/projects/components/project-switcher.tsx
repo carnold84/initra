@@ -36,7 +36,6 @@ export function ProjectSwitcher({
   const onDialogOpen = () => {
     setDialogOpen(true);
   };
-  console.log(activeProjectId);
 
   return (
     <SidebarMenu>

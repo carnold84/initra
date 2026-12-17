@@ -6,7 +6,10 @@ import {
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
+import { useState } from "react";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +24,7 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar/sidebar";
 import { projectsQueryOptions } from "@/features/projects/api";
+import { ProjectSettingsDialog } from "@/features/projects/components/project-settings-dialog";
 import { ProjectSwitcher } from "@/features/projects/components/project-switcher";
 
 export type RouterContext = {
@@ -43,6 +47,7 @@ function RootComponent() {
   const onChangeProject = (id: string) => {
     navigate({ href: `/projects/${id}` });
   };
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   return (
     <div>
@@ -73,8 +78,19 @@ function RootComponent() {
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
-          <SidebarFooter>
+          <SidebarFooter className="flex-row">
             <ModeToggle />
+            <ProjectSettingsDialog
+              onOpenChange={(open: boolean) => setIsSettingsOpen(open)}
+              open={isSettingsOpen}
+              projectId={projectId}
+              renderTrigger={
+                <Button size="icon" variant="outline">
+                  <Settings className="size-4" />
+                  <span className="sr-only">Open Project Settings Dialog</span>
+                </Button>
+              }
+            />
           </SidebarFooter>
         </Sidebar>
         <main className="grow">

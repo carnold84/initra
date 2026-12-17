@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { routeTree } from "./routeTree.gen";
 import "./index.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { LoadingScreen } from "./components/loading-screen";
 import { NotFound } from "./components/not-found";
 
 const queryClient = new QueryClient();
@@ -11,11 +12,12 @@ const router = createRouter({
   context: {
     queryClient,
   },
+  defaultNotFoundComponent: NotFound,
+  defaultPendingComponent: LoadingScreen,
   defaultPendingMs: 200,
   defaultPendingMinMs: 300,
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
-  defaultNotFoundComponent: NotFound,
   routeTree,
   scrollRestoration: true,
 });
