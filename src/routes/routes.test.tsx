@@ -63,6 +63,16 @@ describe("routes", () => {
     ).toBeNull();
   });
 
+  it("shows the board without a details sheet for an unknown task id", async () => {
+    renderApp(`/projects/${PROJECT_IDS[0]}/tasks?task=missing`, {
+      projects: ["Alpha"],
+    });
+
+    expect(await screen.findByRole("heading", { name: "Tasks" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: /^To do/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("shows not-found for an unknown project id", async () => {
     renderApp("/projects/00000000-0000-4000-8000-00000000dead", {
       projects: ["Alpha"],

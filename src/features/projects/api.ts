@@ -117,7 +117,8 @@ export const useCreateProject = () => {
  *
  * The order matters: the cached list is updated before navigating so the
  * index route never redirects back to the deleted project, and the deleted
- * project's own query is removed only after its page is gone.
+ * project's own queries, including nested ones such as its tasks, are
+ * removed only after its page is gone.
  *
  * `deleteProject` resolves to `true` on success, or `false` if deleting
  * failed; the failure is then available as `error`.
@@ -158,10 +159,9 @@ export const useDeleteProject = () => {
         })
       : navigate({ replace: true, to: "/projects" }));
 
-    queryClient.removeQueries({
-      exact: true,
-      queryKey: projectKeys.detail(projectId),
-    });
+    // Not exact: this also drops queries nested under the project's key,
+    // such as its tasks.
+    queryClient.removeQueries({ queryKey: projectKeys.detail(projectId) });
 
     return true;
   };

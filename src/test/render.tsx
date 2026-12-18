@@ -7,7 +7,7 @@ import { createLocalApi } from "@/api/local";
 import { initDB } from "@/api/local/db";
 import { createQueryClient } from "@/lib/query-client";
 import { createAppRouter } from "@/lib/router";
-import { seedProjects } from "./fixtures";
+import { seedProjects, type taskRecord } from "./fixtures";
 import { MemoryStorage } from "./memory-storage";
 
 type RenderAppOptions = {
@@ -15,6 +15,8 @@ type RenderAppOptions = {
   overrideApi?: (api: Api) => Partial<Api>;
   /** Project names to store before the app starts. */
   projects?: string[];
+  /** Task records to store before the app starts. */
+  tasks?: ReturnType<typeof taskRecord>[];
 };
 
 /**
@@ -23,10 +25,10 @@ type RenderAppOptions = {
  */
 export const renderApp = (
   path: string,
-  { overrideApi, projects = [] }: RenderAppOptions = {},
+  { overrideApi, projects = [], tasks = [] }: RenderAppOptions = {},
 ) => {
   const storage = new MemoryStorage();
-  seedProjects(storage, projects);
+  seedProjects(storage, projects, tasks);
 
   const localApi = createLocalApi(initDB(storage), { delayMs: 0 });
   const api: Api = { ...localApi, ...overrideApi?.(localApi) };

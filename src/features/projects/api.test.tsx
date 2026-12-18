@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PROJECT_IDS } from "@/test/fixtures";
+import { PROJECT_IDS, TASK_IDS, taskRecord } from "@/test/fixtures";
 import { findOpenProject } from "@/test/queries";
 import { renderApp } from "@/test/render";
 import { projectKeys } from "./api";
@@ -21,6 +21,23 @@ const deleteCurrentProject = async (
 };
 
 describe("useDeleteProject", () => {
+  it("drops the deleted project's cached tasks", async () => {
+    const { queryClient, user } = renderApp(`/projects/${PROJECT_IDS[0]}`, {
+      projects: ["Alpha", "Beta"],
+      tasks: [taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Write brief")],
+    });
+    await screen.findByRole("link", { name: "Write brief" });
+    const tasksKey = ["projects", PROJECT_IDS[0], "tasks"];
+    expect(queryClient.getQueryData(tasksKey)).toBeDefined();
+
+    await deleteCurrentProject(user);
+
+    await findOpenProject("Beta");
+    await waitFor(() => {
+      expect(queryClient.getQueryData(tasksKey)).toBeUndefined();
+    });
+  });
+
   it("opens the next project and drops the deleted one from the cache", async () => {
     const { api, queryClient, router, user } = renderApp(
       `/projects/${PROJECT_IDS[0]}`,
