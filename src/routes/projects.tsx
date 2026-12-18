@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
 import { AppShell } from "@/components/layouts/app-shell";
+import { ProjectNav } from "@/components/layouts/project-nav";
 import { Button } from "@/components/ui/button";
 import {
   ProjectSettingsDialog,
@@ -36,6 +37,7 @@ function ProjectsComponent() {
         )
       }
       header={<ProjectSwitcher activeProjectId={projectId} />}
+      nav={projectId && <ProjectNav projectId={projectId} />}
     >
       <Outlet />
     </AppShell>

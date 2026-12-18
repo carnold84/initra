@@ -37,4 +37,10 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof createAppRouter>;
   }
+
+  // biome-ignore lint/style/useConsistentTypeDefinitions: Module augmentation needs an interface
+  interface StaticDataRouteOption {
+    /** The label a route adds to the page's breadcrumb. */
+    crumb?: string;
+  }
 }

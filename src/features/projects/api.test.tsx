@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PROJECT_IDS } from "@/test/fixtures";
+import { findOpenProject } from "@/test/queries";
 import { renderApp } from "@/test/render";
 import { projectKeys } from "./api";
 
@@ -25,16 +26,16 @@ describe("useDeleteProject", () => {
       `/projects/${PROJECT_IDS[0]}`,
       { projects: ["Alpha", "Beta"] },
     );
-    await screen.findByRole("heading", { name: "Alpha" });
+    await findOpenProject("Alpha");
 
     await deleteCurrentProject(user);
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(
-        `/projects/${PROJECT_IDS[1]}`,
+        `/projects/${PROJECT_IDS[1]}/tasks`,
       );
     });
-    expect(await screen.findByRole("heading", { name: "Beta" })).toBeTruthy();
+    await findOpenProject("Beta");
     expect((await api.getProjects()).map((p) => p.name)).toEqual(["Beta"]);
     await waitFor(() => {
       expect(
@@ -47,7 +48,7 @@ describe("useDeleteProject", () => {
     const { router, user } = renderApp(`/projects/${PROJECT_IDS[0]}`, {
       projects: ["Alpha"],
     });
-    await screen.findByRole("heading", { name: "Alpha" });
+    await findOpenProject("Alpha");
 
     await deleteCurrentProject(user);
 
@@ -62,13 +63,15 @@ describe("useDeleteProject", () => {
       }),
       projects: ["Alpha", "Beta"],
     });
-    await screen.findByRole("heading", { name: "Alpha" });
+    await findOpenProject("Alpha");
 
     await deleteCurrentProject(user);
 
     expect(await screen.findByText("Storage is locked.")).toBeTruthy();
     expect(screen.getByRole("alertdialog")).toBeTruthy();
-    expect(router.state.location.pathname).toBe(`/projects/${PROJECT_IDS[0]}`);
+    expect(router.state.location.pathname).toBe(
+      `/projects/${PROJECT_IDS[0]}/tasks`,
+    );
   });
 });
 
@@ -81,7 +84,7 @@ describe("projectQueryOptions", () => {
       }),
       projects: ["Alpha", "Beta"],
     });
-    await screen.findByRole("heading", { name: "Alpha" });
+    await findOpenProject("Alpha");
 
     const [switcher] = screen.getAllByRole("button", { name: /Alpha/ });
     if (!switcher) {
@@ -90,7 +93,7 @@ describe("projectQueryOptions", () => {
     await user.click(switcher);
     await user.click(await screen.findByRole("menuitem", { name: "Beta" }));
 
-    expect(await screen.findByRole("heading", { name: "Beta" })).toBeTruthy();
+    await findOpenProject("Beta");
     expect(getProject).not.toHaveBeenCalled();
   });
 });

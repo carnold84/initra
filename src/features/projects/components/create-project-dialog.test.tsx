@@ -35,12 +35,16 @@ describe("CreateProjectDialog", () => {
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toMatch(/^\/projects\/[\w-]+$/);
+      expect(router.state.location.pathname).toMatch(
+        /^\/projects\/[\w-]+\/tasks$/,
+      );
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     const [project] = await api.getProjects();
     expect(project).toMatchObject({ description: null, name: "Alpha" });
-    expect(router.state.location.pathname).toBe(`/projects/${project?.id}`);
+    expect(router.state.location.pathname).toBe(
+      `/projects/${project?.id}/tasks`,
+    );
   });
 
   it("shows the API error when creation fails and stays put", async () => {

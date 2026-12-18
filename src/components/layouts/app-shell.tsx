@@ -1,17 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ModeToggle } from "@/components/mode-toggle";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar/sidebar";
 
@@ -21,32 +14,22 @@ export type AppShellProps = {
   footerActions?: ReactNode;
   /** Content for the top of the sidebar, such as a workspace switcher. */
   header: ReactNode;
+  /** Navigation for the sidebar's body, such as the open project's sections. */
+  nav?: ReactNode;
 };
 
 /** The app's frame: a sidebar with navigation, and the page in `<main>`. */
-export function AppShell({ children, footerActions, header }: AppShellProps) {
+export function AppShell({
+  children,
+  footerActions,
+  header,
+  nav,
+}: AppShellProps) {
   return (
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>{header}</SidebarHeader>
-        <SidebarContent className="p-2">
-          <SidebarGroup>
-            <SidebarGroupLabel>Projects</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    render={
-                      <Link activeOptions={{ exact: true }} to="/projects">
-                        Home
-                      </Link>
-                    }
-                  />
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
+        <SidebarContent className="p-2">{nav}</SidebarContent>
         <SidebarFooter className="flex-row">
           <ModeToggle />
           {footerActions}
