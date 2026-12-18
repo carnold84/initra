@@ -1,4 +1,4 @@
-# Planning App
+# Initra
 
 A React and TypeScript app for organizing work into projects. It is built with Vite, TanStack Router, TanStack Query, Base UI (via shadcn) and Tailwind CSS.
 
@@ -24,11 +24,11 @@ pnpm dev
 
 ## Data
 
-There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects in `localStorage` under `planning-app-store` and adds a short delay to mimic a network round trip.
+There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects in `localStorage` under `initra-store` and adds a short delay to mimic a network round trip.
 
 - Input is validated with the zod schemas in `src/api/contracts.ts`.
 - Missing projects reject with `NotFoundError`, and invalid input rejects with `ValidationError` (`src/api/errors.ts`).
-- If stored data is unreadable, every call fails and the stored value is left untouched so it can be recovered. To start over, clear the `planning-app-store` key in your browser's storage.
+- If stored data is unreadable, every call fails and the stored value is left untouched so it can be recovered. To start over, clear the `initra-store` key in your browser's storage.
 
 To add a real backend, implement `Api` and swap it in `src/lib/api.ts`.
 

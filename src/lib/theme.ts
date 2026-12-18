@@ -6,7 +6,7 @@ export type Theme = (typeof THEMES)[number];
 export type ResolvedTheme = Exclude<Theme, "system">;
 
 /** Must match the key read by the inline script in index.html. */
-export const THEME_STORAGE_KEY = "planning-app-theme";
+export const THEME_STORAGE_KEY = "initra-theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 

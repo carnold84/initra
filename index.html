@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Planning App</title>
+    <title>Initra</title>
     <script>
       // Apply the saved theme before first paint. Keep in sync with
       // src/lib/theme.ts.
       (() => {
         let theme = "system";
         try {
-          const stored = localStorage.getItem("planning-app-theme");
+          const stored = localStorage.getItem("initra-theme");
           if (stored === "dark" || stored === "light") {
             theme = stored;
           }

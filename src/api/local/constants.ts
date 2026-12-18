@@ -1,6 +1,6 @@
 export const TIME_OUT_MS = 1000;
 
-export const LOCAL_STORE_KEY = "planning-app-store";
+export const LOCAL_STORE_KEY = "initra-store";
 
 /** The single user who owns everything in the local, browser-only store. */
 export const LOCAL_USER = {
