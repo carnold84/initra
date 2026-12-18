@@ -11,6 +11,8 @@ export default defineConfig({
     tanstackRouter({
       target: "react",
       autoCodeSplitting: true,
+      // Allow tests next to route files without them becoming routes.
+      routeFileIgnorePattern: "\\.test\\.",
     }),
     react(),
     tailwindcss(),

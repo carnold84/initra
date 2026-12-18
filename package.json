@@ -2,6 +2,9 @@
   "name": "planning-app",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
   "scripts": {
     "build": "tsc -b && vite build",

@@ -1,6 +1,6 @@
+import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronsUpDown, GalleryVerticalEnd, Plus } from "lucide-react";
 import { useState } from "react";
-import type { Project } from "@/api/contracts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,19 +15,20 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar/sidebar";
-import { CreateProjectDialog } from "@/features/projects/components/create-project-dialog";
+import { useProjects } from "../api";
+import { CreateProjectDialog } from "./create-project-dialog";
 
 export type ProjectSwitcherProps = {
   activeProjectId: string | undefined;
-  onChangeProject: (projectId: string) => void;
-  projects: Project[];
 };
 
-export function ProjectSwitcher({
-  activeProjectId,
-  onChangeProject,
-  projects,
-}: ProjectSwitcherProps) {
+/** Lists all projects, opens the chosen one, and offers to create another. */
+export function ProjectSwitcher({ activeProjectId }: ProjectSwitcherProps) {
+  const { data: projects } = useProjects();
+  const navigate = useNavigate();
+  const onChangeProject = (projectId: string) => {
+    void navigate({ params: { projectId }, to: "/projects/$projectId" });
+  };
   const activeProject = projects.find(
     (project) => project.id === activeProjectId,
   );

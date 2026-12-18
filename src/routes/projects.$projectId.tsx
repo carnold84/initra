@@ -1,4 +1,3 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { NotFoundError } from "@/api/errors";
 import {
@@ -10,14 +9,14 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar/sidebar";
 import { Spinner } from "@/components/ui/spinner";
-import { projectQueryOptions } from "@/features/projects/api";
+import { projectQueryOptions, useProject } from "@/features/projects";
 
 export const Route = createFileRoute("/projects/$projectId")({
   component: ProjectComponent,
-  loader: async ({ context: { queryClient }, params: { projectId } }) => {
+  loader: async ({ context, params: { projectId } }) => {
     try {
-      return await queryClient.query({
-        ...projectQueryOptions(projectId),
+      return await context.queryClient.query({
+        ...projectQueryOptions(context, projectId),
         staleTime: "static",
       });
     } catch (error) {
@@ -32,7 +31,7 @@ export const Route = createFileRoute("/projects/$projectId")({
 
 function ProjectComponent() {
   const { projectId } = Route.useParams();
-  const { data, isFetching } = useSuspenseQuery(projectQueryOptions(projectId));
+  const { data, isFetching } = useProject(projectId);
 
   return (
     <div className="grow">

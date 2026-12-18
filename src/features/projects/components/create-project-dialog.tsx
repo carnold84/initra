@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
 import { type ComponentProps, type SubmitEvent, useState } from "react";
 import { createProjectInputSchema } from "@/api/contracts";
@@ -40,17 +39,21 @@ export function CreateProjectDialog({
   open,
   renderTrigger,
 }: CreateProjectDialogProps) {
-  const { error, isPending, isError, mutate, reset } = useCreateProject();
+  const { createProject, error, isPending, reset } = useCreateProject();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const navigate = useNavigate();
+  // Used when the parent does not control `open`, so the dialog can still
+  // close itself after saving.
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = open ?? uncontrolledOpen;
 
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
       reset();
       setFieldErrors({});
     }
 
-    onOpenChange?.(isOpen);
+    setUncontrolledOpen(nextOpen);
+    onOpenChange?.(nextOpen);
   };
 
   const handleSubmit = (evt: SubmitEvent<HTMLFormElement>) => {
@@ -81,20 +84,13 @@ export function CreateProjectDialog({
     }
 
     setFieldErrors({});
-    mutate(result.data, {
-      onSuccess: (project) => {
-        handleOpenChange(false);
-        void navigate({
-          params: { projectId: project.id },
-          replace: true,
-          to: "/projects/$projectId",
-        });
-      },
+    void createProject(result.data, {
+      onSaved: () => handleOpenChange(false),
     });
   };
 
   return (
-    <Dialog onOpenChange={handleOpenChange} open={open}>
+    <Dialog onOpenChange={handleOpenChange} open={isOpen}>
       {renderTrigger && <DialogTrigger render={renderTrigger} />}
       <DialogContent className="sm:max-w-sm">
         <form
@@ -110,7 +106,7 @@ export function CreateProjectDialog({
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
-            {isError && (
+            {error && (
               <Alert variant="destructive">
                 <CircleAlert />
                 <AlertTitle>{error.message}</AlertTitle>

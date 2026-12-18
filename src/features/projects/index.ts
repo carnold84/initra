@@ -1,11 +1,14 @@
+// The projects feature's public API. Code outside this folder imports only
+// from here; a lint rule in biome.json enforces it.
 export {
-  createProjectMutationOptions,
-  deleteProjectMutationOptions,
+  type ProjectsDeps,
   projectKeys,
   projectQueryOptions,
   projectsQueryOptions,
   useCreateProject,
   useDeleteProject,
+  useProject,
+  useProjects,
 } from "./api";
 export {
   CreateProjectDialog,
@@ -19,4 +22,4 @@ export {
   ProjectSwitcher,
   type ProjectSwitcherProps,
 } from "./components/project-switcher";
-export { ProjectsLayout } from "./layouts/projects-layout";
+export { ProjectsEmptyState } from "./components/projects-empty-state";

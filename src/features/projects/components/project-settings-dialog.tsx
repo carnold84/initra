@@ -1,9 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { CircleAlert, Trash } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import type { Project } from "@/api/contracts";
-import { LoadingScreen } from "@/components/loading-screen";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -29,7 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { projectKeys, projectsQueryOptions, useDeleteProject } from "../api";
+import { useDeleteProject, useProjects } from "../api";
 
 function DeleteConfirmationDialog({
   onConfirmComplete,
@@ -39,33 +36,13 @@ function DeleteConfirmationDialog({
   project: Project;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const { error, isError, isPending, mutate, reset } = useDeleteProject();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const { deleteProject, error, isPending, reset } = useDeleteProject();
 
   const handleDelete = () => {
-    mutate(project.id, {
-      onSuccess: async () => {
+    void deleteProject(project.id, {
+      onSaved: () => {
         setIsOpen(false);
         onConfirmComplete();
-
-        // The mutation has already removed the project from the cached list.
-        const [nextProject] =
-          queryClient.getQueryData(projectsQueryOptions.queryKey) ?? [];
-
-        await (nextProject
-          ? navigate({
-              params: { projectId: nextProject.id },
-              replace: true,
-              to: "/projects/$projectId",
-            })
-          : navigate({ replace: true, to: "/" }));
-
-        // Only drop the deleted project's query once its page is gone.
-        queryClient.removeQueries({
-          exact: true,
-          queryKey: projectKeys.detail(project.id),
-        });
       },
     });
   };
@@ -99,7 +76,7 @@ function DeleteConfirmationDialog({
               be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {isError && (
+          {error && (
             <Alert variant="destructive">
               <CircleAlert />
               <AlertTitle>{error.message}</AlertTitle>
@@ -138,19 +115,13 @@ const ProjectSettings = ({
   onOpenChange?: (open: boolean) => void;
   projectId: string;
 }) => {
-  const {
-    data: projects,
-    isError: isProjectsError,
-    isPending: isProjectsPending,
-  } = useQuery(projectsQueryOptions);
-  const project = projects?.find((p) => p.id === projectId) || null;
+  const { data: projects } = useProjects();
+  const project = projects.find((p) => p.id === projectId);
 
-  if (isProjectsPending) {
-    return <LoadingScreen />;
-  }
-
-  if (isProjectsError || !project) {
-    return <div>Could not load project.</div>;
+  // The project disappears from the list while the dialog closes after a
+  // delete; render nothing rather than an error for that moment.
+  if (!project) {
+    return null;
   }
 
   const handleConfirmComplete = () => {
@@ -186,12 +157,24 @@ export function ProjectSettingsDialog({
   projectId,
   renderTrigger,
 }: ProjectSettingsProps) {
+  // Used when the parent does not control `open`, so the dialog can still
+  // close itself after a delete.
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setUncontrolledOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
+
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog onOpenChange={handleOpenChange} open={open ?? uncontrolledOpen}>
       {renderTrigger && <DialogTrigger render={renderTrigger} />}
       <DialogPortal>
         <DialogContent className="sm:max-w-sm" showCloseButton={true}>
-          <ProjectSettings onOpenChange={onOpenChange} projectId={projectId} />
+          <ProjectSettings
+            onOpenChange={handleOpenChange}
+            projectId={projectId}
+          />
         </DialogContent>
       </DialogPortal>
     </Dialog>

@@ -17,6 +17,19 @@
           "level": "on",
           "fix": "safe"
         }
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["@/features/*/**"],
+                "message": "Import from the feature's index (for example \"@/features/projects\"), not its internal files."
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -24,5 +37,17 @@
     "clientKind": "git",
     "enabled": true,
     "useIgnoreFile": true
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }

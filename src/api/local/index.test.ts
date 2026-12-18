@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PROJECT_IDS, projectRecord } from "@/test/fixtures";
 import { MemoryStorage } from "@/test/memory-storage";
 import { NotFoundError, ValidationError } from "../errors";
 import { LOCAL_STORE_KEY, LOCAL_USER, TIME_OUT_MS } from "./constants";
@@ -59,13 +60,22 @@ describe("createLocalApi", () => {
     );
 
     expect(project).toMatchObject({
-      created_at: completedAt(NOW),
+      createdAt: completedAt(NOW),
       description: null,
       name: "Alpha",
       owner: LOCAL_USER,
-      updated_at: completedAt(NOW),
+      updatedAt: completedAt(NOW),
     });
-    expect(readStored().projects).toEqual([project]);
+    expect(readStored().projects).toEqual([
+      {
+        created_at: project.createdAt,
+        description: null,
+        id: project.id,
+        name: "Alpha",
+        owner: LOCAL_USER,
+        updated_at: project.updatedAt,
+      },
+    ]);
   });
 
   it("rejects a blank name without saving anything", async () => {
@@ -116,7 +126,7 @@ describe("createLocalApi", () => {
     expect(renamed).toMatchObject({
       description: "First",
       name: "Beta",
-      updated_at: completedAt(later),
+      updatedAt: completedAt(later),
     });
     expect(cleared).toMatchObject({ description: null, name: "Beta" });
   });
@@ -175,6 +185,26 @@ describe("createLocalApi", () => {
       expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
     },
   );
+
+  it("loads existing snake_case records as camelCase projects", async () => {
+    const record = projectRecord(PROJECT_IDS[0], "Alpha");
+    const { api } = setup(
+      JSON.stringify({
+        projects: [{ ...record, description: undefined }],
+      }),
+    );
+
+    await expect(settle(api.getProjects())).resolves.toEqual([
+      {
+        createdAt: record.created_at,
+        description: null,
+        id: record.id,
+        name: "Alpha",
+        owner: record.owner,
+        updatedAt: record.updated_at,
+      },
+    ]);
+  });
 
   it("initialises empty storage", () => {
     const { readStored } = setup();

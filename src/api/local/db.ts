@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { type Project, projectSchema } from "../contracts";
 import { LOCAL_STORE_KEY } from "./constants";
+import { type ProjectRecord, projectRecordSchema } from "./records";
 
 const dataSchema = z.object({
-  projects: z.array(projectSchema),
+  projects: z.array(projectRecordSchema),
 });
 
 type Data = {
-  projects: Project[];
+  projects: ProjectRecord[];
 };
 
 export type Db = {

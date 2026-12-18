@@ -1,35 +1,13 @@
-import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
-import { routeTree } from "./routeTree.gen";
+import { createLocalApi } from "./api/local";
+import { createQueryClient } from "./lib/query-client";
+import { createAppRouter } from "./lib/router";
 import "./index.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LoadingScreen } from "./components/loading-screen";
-import { NotFound } from "./components/not-found";
-import { RouteError } from "./components/route-error";
 
-const queryClient = new QueryClient();
-
-const router = createRouter({
-  context: {
-    queryClient,
-  },
-  defaultErrorComponent: RouteError,
-  defaultNotFoundComponent: NotFound,
-  defaultPendingComponent: LoadingScreen,
-  defaultPendingMs: 200,
-  defaultPendingMinMs: 300,
-  defaultPreload: "intent",
-  defaultPreloadStaleTime: 0,
-  routeTree,
-  scrollRestoration: true,
-});
-
-declare module "@tanstack/react-router" {
-  // biome-ignore lint/style/useConsistentTypeDefinitions: This is the requirement of the type definition
-  interface Register {
-    router: typeof router;
-  }
-}
+const queryClient = createQueryClient();
+const router = createAppRouter({ api: createLocalApi(), queryClient });
 
 const rootElement = document.getElementById("root");
 

@@ -1,12 +1,19 @@
 import { z } from "zod";
-import { baseSchema } from "./utils";
 
-export const projectSchema = baseSchema.extend({
-  description: z.string().optional().nullable(),
-  name: z.string(),
-});
+export type User = {
+  id: string;
+  name: string;
+};
 
-export type Project = z.infer<typeof projectSchema>;
+/** A project as the app sees it, whatever format the backend uses. */
+export type Project = {
+  createdAt: string;
+  description: string | null;
+  id: string;
+  name: string;
+  owner: User;
+  updatedAt: string;
+};
 
 /**
  * Input accepted when creating a project. Names are trimmed and must not be

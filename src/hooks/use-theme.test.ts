@@ -1,58 +1,15 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { ThemeEffect } from "@/components/theme-effect";
-import {
-  readStoredTheme,
-  THEME_STORAGE_KEY,
-  useTheme,
-  useThemeStore,
-} from "./use-theme";
-
-const mockSystemTheme = (dark: boolean) => {
-  const listeners = new Set<() => void>();
-  const mql = {
-    addEventListener: (_: string, listener: () => void) =>
-      listeners.add(listener),
-    matches: dark,
-    removeEventListener: (_: string, listener: () => void) =>
-      listeners.delete(listener),
-  };
-  vi.spyOn(window, "matchMedia").mockReturnValue(
-    mql as unknown as MediaQueryList,
-  );
-
-  return {
-    setDark: (value: boolean) => {
-      mql.matches = value;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-  };
-};
+import { THEME_STORAGE_KEY, useThemeStore } from "@/lib/theme";
+import { mockSystemTheme } from "@/test/match-media";
+import { useTheme } from "./use-theme";
 
 beforeEach(() => {
-  // jsdom does not implement matchMedia; give it a stub that spies can replace.
-  window.matchMedia ??= (() => ({})) as unknown as typeof window.matchMedia;
   document.documentElement.className = "";
   act(() => {
     useThemeStore.setState({ theme: "system" });
-  });
-});
-
-describe("readStoredTheme", () => {
-  it.each([
-    [null, "system"],
-    ["purple", "system"],
-    ["dark", "dark"],
-    ["light", "light"],
-  ])("reads %s as %s", (stored, expected) => {
-    if (stored !== null) {
-      localStorage.setItem(THEME_STORAGE_KEY, stored);
-    }
-
-    expect(readStoredTheme()).toBe(expected);
   });
 });
 

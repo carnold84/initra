@@ -2,12 +2,12 @@ import type { z } from "zod";
 import {
   type Api,
   createProjectInputSchema,
-  type Project,
   updateProjectInputSchema,
 } from "../contracts";
 import { NotFoundError, ValidationError } from "../errors";
 import { LOCAL_USER, TIME_OUT_MS } from "./constants";
 import { type Db, initDB } from "./db";
+import { type ProjectRecord, toProject } from "./records";
 
 const parse = <T extends z.ZodType>(schema: T, input: unknown): z.output<T> => {
   const result = schema.safeParse(input);
@@ -22,11 +22,14 @@ const parse = <T extends z.ZodType>(schema: T, input: unknown): z.output<T> => {
 };
 
 /**
- * Creates an `Api` backed by browser storage. Responses are delayed to mimic
- * a network round trip, and always return copies so callers never share
- * references with the stored data.
+ * Creates an `Api` backed by browser storage. Responses are delayed by
+ * `delayMs` to mimic a network round trip. Results are mapped from stored
+ * records into new objects, so callers never share references with storage.
  */
-export const createLocalApi = (db: Db = initDB()): Api => {
+export const createLocalApi = (
+  db: Db = initDB(),
+  { delayMs = TIME_OUT_MS }: { delayMs?: number } = {},
+): Api => {
   const respond = <T>(fn: () => T): Promise<T> => {
     return new Promise((resolve, reject) => {
       if (db.error) {
@@ -36,22 +39,22 @@ export const createLocalApi = (db: Db = initDB()): Api => {
 
       setTimeout(() => {
         try {
-          resolve(structuredClone(fn()));
+          resolve(fn());
         } catch (error) {
           reject(error);
         }
-      }, TIME_OUT_MS);
+      }, delayMs);
     });
   };
 
-  const findProject = (projectId: string): Project => {
-    const project = db.data.projects.find((p) => p.id === projectId);
+  const findRecord = (projectId: string): ProjectRecord => {
+    const record = db.data.projects.find((p) => p.id === projectId);
 
-    if (!project) {
+    if (!record) {
       throw new NotFoundError("Project not found.");
     }
 
-    return project;
+    return record;
   };
 
   return {
@@ -59,7 +62,7 @@ export const createLocalApi = (db: Db = initDB()): Api => {
       respond(() => {
         const { description, name } = parse(createProjectInputSchema, input);
         const now = new Date().toISOString();
-        const createdProject: Project = {
+        const record: ProjectRecord = {
           created_at: now,
           description,
           id: crypto.randomUUID(),
@@ -68,42 +71,42 @@ export const createLocalApi = (db: Db = initDB()): Api => {
           updated_at: now,
         };
 
-        db.data.projects = [...db.data.projects, createdProject];
+        db.data.projects = [...db.data.projects, record];
         db.update();
 
-        return createdProject;
+        return toProject(record);
       }),
     deleteProject: (projectId) =>
       respond(() => {
-        const deletedProject = findProject(projectId);
+        const record = findRecord(projectId);
 
         db.data.projects = db.data.projects.filter((p) => p.id !== projectId);
         db.update();
 
-        return deletedProject;
+        return toProject(record);
       }),
-    getProject: (projectId) => respond(() => findProject(projectId)),
-    getProjects: () => respond(() => db.data.projects),
+    getProject: (projectId) => respond(() => toProject(findRecord(projectId))),
+    getProjects: () => respond(() => db.data.projects.map(toProject)),
     updateProject: (projectId, input) =>
       respond(() => {
-        const project = findProject(projectId);
+        const record = findRecord(projectId);
         const changes = parse(updateProjectInputSchema, input);
-        const updatedProject: Project = {
-          ...project,
+        const updatedRecord: ProjectRecord = {
+          ...record,
           description:
             changes.description === undefined
-              ? project.description
+              ? record.description
               : changes.description,
-          name: changes.name ?? project.name,
+          name: changes.name ?? record.name,
           updated_at: new Date().toISOString(),
         };
 
         db.data.projects = db.data.projects.map((p) =>
-          p.id === projectId ? updatedProject : p,
+          p.id === projectId ? updatedRecord : p,
         );
         db.update();
 
-        return updatedProject;
+        return toProject(updatedRecord);
       }),
   };
 };

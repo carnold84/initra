@@ -1,34 +1,43 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
+import { AppShell } from "@/components/layouts/app-shell";
+import { Button } from "@/components/ui/button";
 import {
-  createFileRoute,
-  useNavigate,
-  useParams,
-} from "@tanstack/react-router";
-import { ProjectsLayout } from "@/features/projects";
-import { projectsQueryOptions } from "@/features/projects/api";
+  ProjectSettingsDialog,
+  ProjectSwitcher,
+  projectsQueryOptions,
+} from "@/features/projects";
 
 export const Route = createFileRoute("/projects")({
   component: ProjectsComponent,
-  loader: ({ context: { queryClient } }) =>
-    queryClient.query({
-      ...projectsQueryOptions,
+  loader: ({ context }) =>
+    context.queryClient.query({
+      ...projectsQueryOptions(context),
       staleTime: "static",
     }),
 });
 
 function ProjectsComponent() {
-  const navigate = useNavigate();
-  const { data } = useSuspenseQuery(projectsQueryOptions);
   const { projectId } = useParams({ strict: false });
-  const onChangeProject = (id: string) => {
-    void navigate({ params: { projectId: id }, to: "/projects/$projectId" });
-  };
 
   return (
-    <ProjectsLayout
-      data={data}
-      onChangeProject={onChangeProject}
-      projectId={projectId}
-    />
+    <AppShell
+      footerActions={
+        projectId && (
+          <ProjectSettingsDialog
+            projectId={projectId}
+            renderTrigger={
+              <Button size="icon" variant="outline">
+                <Settings className="size-4" />
+                <span className="sr-only">Open project settings</span>
+              </Button>
+            }
+          />
+        )
+      }
+      header={<ProjectSwitcher activeProjectId={projectId} />}
+    >
+      <Outlet />
+    </AppShell>
   );
 }

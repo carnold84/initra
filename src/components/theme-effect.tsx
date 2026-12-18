@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { applyTheme, useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme";
+import { applyTheme } from "@/lib/theme";
 
 /** Keeps the document's theme class in sync. Render once at the app root. */
 export function ThemeEffect() {
