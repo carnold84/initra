@@ -16,13 +16,16 @@ export const createLocalApi = (
 ): Api => {
   const respond: LocalApiContext["respond"] = (fn) =>
     new Promise((resolve, reject) => {
-      if (db.error) {
-        reject(db.error);
-        return;
-      }
-
       setTimeout(() => {
         try {
+          // Reading, changing and saving happen in one synchronous step, so
+          // another tab cannot write in between.
+          db.refresh();
+
+          if (db.error) {
+            throw db.error;
+          }
+
           resolve(fn());
         } catch (error) {
           reject(error);

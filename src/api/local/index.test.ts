@@ -212,10 +212,12 @@ describe("createLocalApi", () => {
     async (_label, stored) => {
       const { api, storage } = setup(stored);
 
-      await expect(api.getProjects()).rejects.toThrow(/Stored project data/);
-      await expect(api.createProject({ name: "Alpha" })).rejects.toThrow(
+      await expect(settle(api.getProjects())).rejects.toThrow(
         /Stored project data/,
       );
+      await expect(
+        settle(api.createProject({ name: "Alpha" })),
+      ).rejects.toThrow(/Stored project data/);
       expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
     },
   );
@@ -254,6 +256,34 @@ describe("createLocalApi", () => {
 
     await expect(settle(api.getTasks(PROJECT_IDS[0]))).resolves.toEqual([]);
     expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
+  });
+});
+
+describe("createLocalApi with storage shared between tabs", () => {
+  it("keeps changes another tab made after this one opened", async () => {
+    const { api: first, readStored, storage } = setup();
+    const second = createLocalApi(initDB(storage));
+
+    await settle(first.createProject({ name: "Alpha" }));
+    await settle(second.createProject({ name: "Beta" }));
+
+    const names = (projects: { name: string }[]) => projects.map((p) => p.name);
+    expect(names(readStored().projects)).toEqual(["Alpha", "Beta"]);
+    expect(names(await settle(first.getProjects()))).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("does not show a change that could not be stored", async () => {
+    const { api, storage } = setup();
+    const setItem = vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new Error("Storage is full.");
+    });
+
+    await expect(settle(api.createProject({ name: "Alpha" }))).rejects.toThrow(
+      "Storage is full.",
+    );
+    setItem.mockRestore();
+
+    await expect(settle(api.getProjects())).resolves.toEqual([]);
   });
 });
 

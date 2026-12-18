@@ -22,6 +22,13 @@ export type Db = {
   data: Data;
   /** Set when the stored data could not be read; all API calls then fail. */
   error: Error | null;
+  /**
+   * Re-reads `data` and `error` from storage. Other tabs write to the same
+   * key, so call this before each operation: `update` saves everything, and
+   * would otherwise erase what they changed.
+   */
+  refresh: () => void;
+  /** Saves all of `data` to storage. */
   update: () => void;
 };
 
@@ -58,13 +65,15 @@ const readData = (storage: Storage): { data: Data; error: Error | null } => {
  * overwritten: `error` is set instead so the user's data can be recovered.
  */
 export const initDB = (storage: Storage = localStorage): Db => {
-  const { data, error } = readData(storage);
-
-  return {
-    data,
-    error,
+  const db: Db = {
+    ...readData(storage),
+    refresh: () => {
+      Object.assign(db, readData(storage));
+    },
     update: () => {
-      storage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
+      storage.setItem(LOCAL_STORE_KEY, JSON.stringify(db.data));
     },
   };
+
+  return db;
 };
