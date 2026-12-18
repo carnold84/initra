@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PROJECT_IDS, projectRecord } from "@/test/fixtures";
+import {
+  PROJECT_IDS,
+  projectRecord,
+  TASK_IDS,
+  taskRecord,
+} from "@/test/fixtures";
 import { MemoryStorage } from "@/test/memory-storage";
 import { NotFoundError, ValidationError } from "../errors";
 import { LOCAL_STORE_KEY, LOCAL_USER, TIME_OUT_MS } from "./constants";
@@ -164,15 +169,44 @@ describe("createLocalApi", () => {
       "deleteProject",
       (api: ReturnType<typeof createLocalApi>) => api.deleteProject("missing"),
     ],
+    [
+      "getTasks",
+      (api: ReturnType<typeof createLocalApi>) => api.getTasks("missing"),
+    ],
+    [
+      "createTask",
+      (api: ReturnType<typeof createLocalApi>) =>
+        api.createTask("missing", { title: "A" }),
+    ],
+    [
+      "updateTask",
+      (api: ReturnType<typeof createLocalApi>) =>
+        api.updateTask("missing", { title: "A" }),
+    ],
+    [
+      "moveTask",
+      (api: ReturnType<typeof createLocalApi>) =>
+        api.moveTask("missing", { status: "done" }),
+    ],
+    [
+      "deleteTask",
+      (api: ReturnType<typeof createLocalApi>) => api.deleteTask("missing"),
+    ],
   ])("%s rejects with NotFoundError for an unknown id", async (_name, call) => {
     const { api } = setup();
 
-    await expect(settle(call(api))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(settle<unknown>(call(api))).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it.each([
     ["unparseable JSON", "{"],
     ["data of the wrong shape", JSON.stringify({ projects: [{ id: 1 }] })],
+    [
+      "a task of the wrong shape",
+      JSON.stringify({ projects: [], tasks: [{ id: 1 }] }),
+    ],
   ])(
     "fails every call and keeps storage untouched for %s",
     async (_label, stored) => {
@@ -209,6 +243,250 @@ describe("createLocalApi", () => {
   it("initialises empty storage", () => {
     const { readStored } = setup();
 
-    expect(readStored()).toEqual({ projects: [] });
+    expect(readStored()).toEqual({ projects: [], tasks: [] });
+  });
+
+  it("loads data saved before tasks existed", async () => {
+    const stored = JSON.stringify({
+      projects: [projectRecord(PROJECT_IDS[0], "Alpha")],
+    });
+    const { api, storage } = setup(stored);
+
+    await expect(settle(api.getTasks(PROJECT_IDS[0]))).resolves.toEqual([]);
+    expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
+  });
+});
+
+/** Storage with projects Alpha and Beta and the given task records. */
+const setupBoard = (tasks: ReturnType<typeof taskRecord>[] = []) =>
+  setup(
+    JSON.stringify({
+      projects: [
+        projectRecord(PROJECT_IDS[0], "Alpha"),
+        projectRecord(PROJECT_IDS[1], "Beta"),
+      ],
+      tasks,
+    }),
+  );
+
+const ids = (tasks: { id: string }[]) => tasks.map((t) => t.id);
+
+describe("createLocalApi tasks", () => {
+  it("creates a task with trimmed input and defaults", async () => {
+    const { api, readStored } = setupBoard();
+
+    const task = await settle(
+      api.createTask(PROJECT_IDS[0], { description: " ", title: "  Write " }),
+    );
+
+    expect(task).toEqual({
+      createdAt: completedAt(NOW),
+      description: null,
+      id: task.id,
+      position: 0,
+      priority: null,
+      projectId: PROJECT_IDS[0],
+      status: "todo",
+      title: "Write",
+      updatedAt: completedAt(NOW),
+    });
+    expect(readStored().tasks).toEqual([
+      {
+        created_at: task.createdAt,
+        description: null,
+        id: task.id,
+        position: 0,
+        priority: null,
+        project_id: PROJECT_IDS[0],
+        status: "todo",
+        title: "Write",
+        updated_at: task.updatedAt,
+      },
+    ]);
+  });
+
+  it("adds a new task to the end of its column", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A", { position: 0 }),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { position: 3 }),
+      taskRecord(TASK_IDS[2], PROJECT_IDS[0], "C", {
+        position: 7,
+        status: "done",
+      }),
+    ]);
+
+    const todo = await settle(api.createTask(PROJECT_IDS[0], { title: "D" }));
+    const doing = await settle(
+      api.createTask(PROJECT_IDS[0], {
+        priority: "high",
+        status: "in_progress",
+        title: "E",
+      }),
+    );
+
+    expect(todo.position).toBe(4);
+    expect(doing).toMatchObject({
+      position: 0,
+      priority: "high",
+      status: "in_progress",
+    });
+  });
+
+  it.each([
+    ["a blank title", { title: "  " }, "Title is required."],
+    ["an unknown status", { status: "blocked", title: "A" }, undefined],
+    ["an unknown priority", { priority: "urgent", title: "A" }, undefined],
+  ])("rejects %s without saving anything", async (_label, input, message) => {
+    const { api, readStored } = setupBoard();
+
+    const result = expect(
+      // @ts-expect-error: deliberately invalid input
+      settle(api.createTask(PROJECT_IDS[0], input)),
+    ).rejects;
+
+    await result.toBeInstanceOf(ValidationError);
+    if (message) {
+      await result.toThrow(message);
+    }
+    expect(readStored().tasks).toEqual([]);
+  });
+
+  it("lists only the project's tasks, by status then position", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Done", { status: "done" }),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "Second", { position: 1 }),
+      taskRecord(TASK_IDS[2], PROJECT_IDS[1], "Other project"),
+      taskRecord(TASK_IDS[3], PROJECT_IDS[0], "First", { position: 0 }),
+      taskRecord(TASK_IDS[4], PROJECT_IDS[0], "Doing", {
+        status: "in_progress",
+      }),
+    ]);
+
+    const tasks = await settle(api.getTasks(PROJECT_IDS[0]));
+
+    expect(tasks.map((t) => t.title)).toEqual([
+      "First",
+      "Second",
+      "Doing",
+      "Done",
+    ]);
+  });
+
+  it("updates only the fields provided", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Write", {
+        description: "Notes",
+        priority: "low",
+      }),
+    ]);
+    const later = new Date("2026-01-02T00:00:00.000Z");
+    vi.setSystemTime(later);
+
+    const renamed = await settle(
+      api.updateTask(TASK_IDS[0], { title: "Rewrite" }),
+    );
+    const cleared = await settle(
+      api.updateTask(TASK_IDS[0], { description: "", priority: null }),
+    );
+
+    expect(renamed).toMatchObject({
+      description: "Notes",
+      priority: "low",
+      title: "Rewrite",
+      updatedAt: completedAt(later),
+    });
+    expect(cleared).toMatchObject({
+      description: null,
+      priority: null,
+      title: "Rewrite",
+    });
+  });
+
+  it("rejects an update that blanks the title", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Write"),
+    ]);
+
+    await expect(
+      settle(api.updateTask(TASK_IDS[0], { title: " " })),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("moves a task within its column and returns the renumbered list", async () => {
+    const { api, readStored } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A", { position: 0 }),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { position: 5 }),
+      taskRecord(TASK_IDS[2], PROJECT_IDS[0], "C", { position: 9 }),
+    ]);
+
+    const up = await settle(
+      api.moveTask(TASK_IDS[2], { beforeTaskId: TASK_IDS[0], status: "todo" }),
+    );
+    expect(ids(up)).toEqual([TASK_IDS[2], TASK_IDS[0], TASK_IDS[1]]);
+    expect(up.map((t) => t.position)).toEqual([0, 1, 2]);
+
+    const down = await settle(
+      api.moveTask(TASK_IDS[2], { beforeTaskId: TASK_IDS[1], status: "todo" }),
+    );
+    expect(ids(down)).toEqual([TASK_IDS[0], TASK_IDS[2], TASK_IDS[1]]);
+    await expect(settle(api.getTasks(PROJECT_IDS[0]))).resolves.toEqual(down);
+    expect(readStored().tasks).toHaveLength(3);
+  });
+
+  it("moves a task to the end of another column, touching only that task's date", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { status: "done" }),
+      taskRecord(TASK_IDS[2], PROJECT_IDS[1], "Other", { status: "done" }),
+    ]);
+
+    const tasks = await settle(api.moveTask(TASK_IDS[0], { status: "done" }));
+
+    expect(tasks.map((t) => [t.title, t.status, t.position])).toEqual([
+      ["B", "done", 0],
+      ["A", "done", 1],
+    ]);
+    expect(tasks[1]?.updatedAt).toBe(completedAt(NOW));
+    expect(tasks[0]?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("rejects a move before a task in another project", async () => {
+    const { api } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[1], "Other"),
+    ]);
+
+    await expect(
+      settle(
+        api.moveTask(TASK_IDS[0], {
+          beforeTaskId: TASK_IDS[1],
+          status: "todo",
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("deletes a task", async () => {
+    const { api, readStored } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { position: 1 }),
+    ]);
+
+    await expect(settle(api.deleteTask(TASK_IDS[0]))).resolves.toMatchObject({
+      id: TASK_IDS[0],
+      title: "A",
+    });
+    expect(ids(readStored().tasks)).toEqual([TASK_IDS[1]]);
+  });
+
+  it("deletes a project's tasks with the project and keeps the rest", async () => {
+    const { api, readStored } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[1], "B"),
+    ]);
+
+    await settle(api.deleteProject(PROJECT_IDS[0]));
+
+    expect(ids(readStored().tasks)).toEqual([TASK_IDS[1]]);
   });
 });
