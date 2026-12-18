@@ -1,4 +1,4 @@
-export const TIME_OUT_MS = 1000;
+export const TIME_OUT_MS = 0;
 
 export const LOCAL_STORE_KEY = "initra-store";
 
