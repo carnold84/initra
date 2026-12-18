@@ -17,7 +17,6 @@ export type TaskColumnProps = {
   tasks: Task[];
 };
 
-/** One status column: its cards in order, then a way to add another. */
 export function TaskColumn({
   onMove,
   projectId,
@@ -25,17 +24,14 @@ export function TaskColumn({
   tasks,
 }: TaskColumnProps) {
   const headingId = useId();
-  // The column itself is a drop target, so an empty column accepts cards.
+  // The list is the column's drop target, so an empty column accepts cards
+  // and a drop never aims at the header or the add button.
   const { isOver, setNodeRef } = useDroppable({ id: status });
 
   return (
     <section
       aria-labelledby={headingId}
-      className={cn(
-        "bg-muted/50 flex w-72 shrink-0 flex-col gap-2 rounded-xl p-2 transition-colors",
-        isOver && "bg-muted",
-      )}
-      ref={setNodeRef}
+      className="bg-muted/50 flex w-72 shrink-0 flex-col gap-2 rounded-xl p-2"
     >
       <header className="flex items-center gap-2 px-1 pt-1">
         <h2 className="text-sm font-semibold" id={headingId}>
@@ -49,23 +45,31 @@ export function TaskColumn({
         items={tasks.map((task) => task.id)}
         strategy={verticalListSortingStrategy}
       >
-        {tasks.length > 0 ? (
-          <ul className="flex flex-col gap-2">
-            {tasks.map((task) => (
-              <SortableTaskCard
-                key={task.id}
-                onMove={(nextStatus) => {
-                  onMove(task.id, nextStatus);
-                }}
-                task={task}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground px-1 py-4 text-center text-xs">
-            No tasks
-          </p>
-        )}
+        <ul
+          className={cn(
+            "flex min-h-12 flex-col gap-2 rounded-lg transition-colors",
+            isOver && "bg-muted",
+          )}
+          ref={setNodeRef}
+        >
+          {tasks.map((task) => (
+            <SortableTaskCard
+              key={task.id}
+              onMove={(nextStatus) => {
+                onMove(task.id, nextStatus);
+              }}
+              task={task}
+            />
+          ))}
+          {tasks.length === 0 && (
+            <li
+              className="text-muted-foreground px-1 py-4 text-center text-xs"
+              role="presentation"
+            >
+              No tasks
+            </li>
+          )}
+        </ul>
       </SortableContext>
       <AddTaskForm projectId={projectId} status={status} />
     </section>
