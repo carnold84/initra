@@ -1,0 +1,38 @@
+/*
+ * Make the editor look like part of the page rather than a separate widget.
+ * The doubled class outranks the library's own rules, whatever order the two
+ * stylesheets load in.
+ */
+.bn-shadcn.bn-shadcn,
+.bn-shadcn.bn-shadcn .bn-editor,
+.bn-shadcn.bn-shadcn .bn-default-styles {
+  font-family: "Geist Variable", sans-serif;
+}
+
+.document-editor.document-editor .bn-editor {
+  color: var(--foreground);
+  background-color: transparent;
+}
+
+/* Keep headings smaller than the document's title, which is 1.875rem. */
+.document-editor.document-editor {
+  /* Level 1 is the default, which the editor leaves out of the markup. */
+  [data-content-type="heading"]:not([data-level]) {
+    --level: 1.5em;
+  }
+  [data-content-type="heading"][data-level="2"] {
+    --level: 1.25em;
+  }
+  [data-content-type="heading"][data-level="3"] {
+    --level: 1.1em;
+  }
+  [data-prev-level="1"] {
+    --prev-level: 1.5em;
+  }
+  [data-prev-level="2"] {
+    --prev-level: 1.25em;
+  }
+  [data-prev-level="3"] {
+    --prev-level: 1.1em;
+  }
+}

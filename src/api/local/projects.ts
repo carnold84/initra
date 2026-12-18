@@ -55,6 +55,9 @@ export const createProjectMethods = ({
       const record = findProjectRecord(db, projectId);
 
       db.data.projects = db.data.projects.filter((p) => p.id !== projectId);
+      db.data.documents = db.data.documents.filter(
+        (d) => d.project_id !== projectId,
+      );
       db.data.tasks = db.data.tasks.filter((t) => t.project_id !== projectId);
       db.update();
 

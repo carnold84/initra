@@ -1,8 +1,10 @@
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
+import { DOCUMENT_TYPES } from "@/api/contracts";
 import { AppShell } from "@/components/layouts/app-shell";
 import { ProjectNav } from "@/components/layouts/project-nav";
 import { Button } from "@/components/ui/button";
+import { DocumentNav } from "@/features/documents";
 import {
   ProjectSettingsDialog,
   ProjectSwitcher,
@@ -37,7 +39,16 @@ function ProjectsComponent() {
         )
       }
       header={<ProjectSwitcher activeProjectId={projectId} />}
-      nav={projectId && <ProjectNav projectId={projectId} />}
+      nav={
+        projectId && (
+          <>
+            <ProjectNav projectId={projectId} />
+            {DOCUMENT_TYPES.map((type) => (
+              <DocumentNav key={type} projectId={projectId} type={type} />
+            ))}
+          </>
+        )
+      }
     >
       <Outlet />
     </AppShell>

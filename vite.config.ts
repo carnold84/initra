@@ -27,7 +27,13 @@ export default defineConfig({
               name: "react",
               test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
             },
-            { name: "vendor", test: /node_modules/ },
+            {
+              name: "vendor",
+              test: /node_modules/,
+              // Keep libraries that only lazy-loaded code uses, such as the
+              // block editor, out of the chunk every page needs.
+              entriesAware: true,
+            },
           ],
         },
       },

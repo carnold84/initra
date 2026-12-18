@@ -15,6 +15,7 @@ import { Route as ProjectsIndexRouteImport } from './routes/projects.index'
 import { Route as ProjectsProjectIdRouteImport } from './routes/projects.$projectId'
 import { Route as ProjectsProjectIdIndexRouteImport } from './routes/projects.$projectId.index'
 import { Route as ProjectsProjectIdTasksRouteImport } from './routes/projects.$projectId.tasks'
+import { Route as ProjectsProjectIdFeaturesDocumentIdRouteImport } from './routes/projects.$projectId.features.$documentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,12 @@ const ProjectsProjectIdTasksRoute = ProjectsProjectIdTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => ProjectsProjectIdRoute,
 } as any)
+const ProjectsProjectIdFeaturesDocumentIdRoute =
+  ProjectsProjectIdFeaturesDocumentIdRouteImport.update({
+    id: '/features/$documentId',
+    path: '/features/$documentId',
+    getParentRoute: () => ProjectsProjectIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,12 +61,14 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof ProjectsIndexRoute
   '/projects/$projectId/tasks': typeof ProjectsProjectIdTasksRoute
   '/projects/$projectId/': typeof ProjectsProjectIdIndexRoute
+  '/projects/$projectId/features/$documentId': typeof ProjectsProjectIdFeaturesDocumentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/projects': typeof ProjectsIndexRoute
   '/projects/$projectId/tasks': typeof ProjectsProjectIdTasksRoute
   '/projects/$projectId': typeof ProjectsProjectIdIndexRoute
+  '/projects/$projectId/features/$documentId': typeof ProjectsProjectIdFeaturesDocumentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -69,6 +78,7 @@ export interface FileRoutesById {
   '/projects/': typeof ProjectsIndexRoute
   '/projects/$projectId/tasks': typeof ProjectsProjectIdTasksRoute
   '/projects/$projectId/': typeof ProjectsProjectIdIndexRoute
+  '/projects/$projectId/features/$documentId': typeof ProjectsProjectIdFeaturesDocumentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -79,8 +89,14 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/'
+    | '/projects/$projectId/features/$documentId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/projects' | '/projects/$projectId/tasks' | '/projects/$projectId'
+  to:
+    | '/'
+    | '/projects'
+    | '/projects/$projectId/tasks'
+    | '/projects/$projectId'
+    | '/projects/$projectId/features/$documentId'
   id:
     | '__root__'
     | '/'
@@ -89,6 +105,7 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/'
+    | '/projects/$projectId/features/$documentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -140,17 +157,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsProjectIdTasksRouteImport
       parentRoute: typeof ProjectsProjectIdRoute
     }
+    '/projects/$projectId/features/$documentId': {
+      id: '/projects/$projectId/features/$documentId'
+      path: '/features/$documentId'
+      fullPath: '/projects/$projectId/features/$documentId'
+      preLoaderRoute: typeof ProjectsProjectIdFeaturesDocumentIdRouteImport
+      parentRoute: typeof ProjectsProjectIdRoute
+    }
   }
 }
 
 interface ProjectsProjectIdRouteChildren {
   ProjectsProjectIdTasksRoute: typeof ProjectsProjectIdTasksRoute
   ProjectsProjectIdIndexRoute: typeof ProjectsProjectIdIndexRoute
+  ProjectsProjectIdFeaturesDocumentIdRoute: typeof ProjectsProjectIdFeaturesDocumentIdRoute
 }
 
 const ProjectsProjectIdRouteChildren: ProjectsProjectIdRouteChildren = {
   ProjectsProjectIdTasksRoute: ProjectsProjectIdTasksRoute,
   ProjectsProjectIdIndexRoute: ProjectsProjectIdIndexRoute,
+  ProjectsProjectIdFeaturesDocumentIdRoute:
+    ProjectsProjectIdFeaturesDocumentIdRoute,
 }
 
 const ProjectsProjectIdRouteWithChildren =

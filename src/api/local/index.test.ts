@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DOCUMENT_IDS,
+  featureRecord,
   PROJECT_IDS,
   projectRecord,
   TASK_IDS,
@@ -192,6 +194,28 @@ describe("createLocalApi", () => {
       "deleteTask",
       (api: ReturnType<typeof createLocalApi>) => api.deleteTask("missing"),
     ],
+    [
+      "getDocuments",
+      (api: ReturnType<typeof createLocalApi>) => api.getDocuments("missing"),
+    ],
+    [
+      "createDocument",
+      (api: ReturnType<typeof createLocalApi>) =>
+        api.createDocument("missing", { type: "feature" }),
+    ],
+    [
+      "getDocument",
+      (api: ReturnType<typeof createLocalApi>) => api.getDocument("missing"),
+    ],
+    [
+      "updateDocument",
+      (api: ReturnType<typeof createLocalApi>) =>
+        api.updateDocument("missing", { title: "A" }),
+    ],
+    [
+      "deleteDocument",
+      (api: ReturnType<typeof createLocalApi>) => api.deleteDocument("missing"),
+    ],
   ])("%s rejects with NotFoundError for an unknown id", async (_name, call) => {
     const { api } = setup();
 
@@ -245,7 +269,7 @@ describe("createLocalApi", () => {
   it("initialises empty storage", () => {
     const { readStored } = setup();
 
-    expect(readStored()).toEqual({ projects: [], tasks: [] });
+    expect(readStored()).toEqual({ documents: [], projects: [], tasks: [] });
   });
 
   it("loads data saved before tasks existed", async () => {
@@ -518,5 +542,124 @@ describe("createLocalApi tasks", () => {
     await settle(api.deleteProject(PROJECT_IDS[0]));
 
     expect(ids(readStored().tasks)).toEqual([TASK_IDS[1]]);
+  });
+});
+
+/** Storage with projects Alpha and Beta and the given document records. */
+const setupDocuments = (documents: ReturnType<typeof featureRecord>[] = []) =>
+  setup(
+    JSON.stringify({
+      documents,
+      projects: [
+        projectRecord(PROJECT_IDS[0], "Alpha"),
+        projectRecord(PROJECT_IDS[1], "Beta"),
+      ],
+      tasks: [],
+    }),
+  );
+
+const CONTENT = [
+  {
+    children: [],
+    content: [{ styles: { bold: true }, text: "Hello", type: "text" }],
+    id: "1",
+    props: { level: 2 },
+    type: "heading",
+  },
+];
+
+describe("createLocalApi documents", () => {
+  it("creates an untitled, empty document at the end of the list", async () => {
+    const { api, readStored } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "A", { position: 4 }),
+      featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "B", { position: 9 }),
+    ]);
+
+    const document = await settle(
+      api.createDocument(PROJECT_IDS[0], { type: "feature" }),
+    );
+
+    expect(document).toEqual({
+      content: [],
+      createdAt: completedAt(NOW),
+      id: document.id,
+      position: 5,
+      projectId: PROJECT_IDS[0],
+      title: "",
+      type: "feature",
+      updatedAt: completedAt(NOW),
+    });
+    expect(readStored().documents[2]).toEqual({
+      content: [],
+      content_version: 1,
+      created_at: document.createdAt,
+      id: document.id,
+      position: 5,
+      project_id: PROJECT_IDS[0],
+      title: "",
+      type: "feature",
+      updated_at: document.updatedAt,
+    });
+  });
+
+  it("lists only the project's documents, in order and without content", async () => {
+    const { api } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Second", { position: 1 }),
+      featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "Other"),
+      featureRecord(DOCUMENT_IDS[2], PROJECT_IDS[0], "First", { position: 0 }),
+    ]);
+
+    const documents = await settle(api.getDocuments(PROJECT_IDS[0]));
+
+    expect(documents.map((d) => d.title)).toEqual(["First", "Second"]);
+    expect(documents[0]).not.toHaveProperty("content");
+  });
+
+  it("updates only the fields provided and keeps content intact", async () => {
+    const { api } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
+    ]);
+
+    await settle(api.updateDocument(DOCUMENT_IDS[0], { content: CONTENT }));
+    await settle(api.updateDocument(DOCUMENT_IDS[0], { title: "  " }));
+
+    await expect(
+      settle(api.getDocument(DOCUMENT_IDS[0])),
+    ).resolves.toMatchObject({ content: CONTENT, title: "" });
+  });
+
+  it("rejects content that is not a list of blocks", async () => {
+    const { api } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
+    ]);
+
+    await expect(
+      settle(
+        // @ts-expect-error: deliberately invalid input
+        api.updateDocument(DOCUMENT_IDS[0], { content: [{ text: "Hi" }] }),
+      ),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("deletes a document", async () => {
+    const { api, readStored } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "A"),
+      featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[0], "B", { position: 1 }),
+    ]);
+
+    await settle(api.deleteDocument(DOCUMENT_IDS[0]));
+
+    expect(ids(readStored().documents)).toEqual([DOCUMENT_IDS[1]]);
+  });
+
+  it("deletes a project's documents with the project and keeps the rest", async () => {
+    const { api, readStored } = setupDocuments([
+      featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "A"),
+      featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "B"),
+    ]);
+
+    await settle(api.deleteProject(PROJECT_IDS[0]));
+
+    expect(ids(readStored().documents)).toEqual([DOCUMENT_IDS[1]]);
   });
 });

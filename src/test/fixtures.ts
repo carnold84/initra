@@ -1,5 +1,9 @@
-import type { TaskStatus } from "@/api/contracts";
-import { LOCAL_STORE_KEY, LOCAL_USER } from "@/api/local/constants";
+import type { DocumentContent, TaskStatus } from "@/api/contracts";
+import {
+  DOCUMENT_CONTENT_VERSION,
+  LOCAL_STORE_KEY,
+  LOCAL_USER,
+} from "@/api/local/constants";
 
 const at = "2026-01-01T00:00:00.000Z";
 
@@ -39,6 +43,25 @@ export const taskRecord = (
   ...overrides,
 });
 
+/** A stored feature record, in the format the local API keeps in storage. */
+export const featureRecord = (
+  id: string,
+  projectId: string,
+  title: string,
+  overrides: { content?: DocumentContent; position?: number } = {},
+) => ({
+  content: [] as DocumentContent,
+  content_version: DOCUMENT_CONTENT_VERSION,
+  created_at: at,
+  id,
+  position: 0,
+  project_id: projectId,
+  title,
+  type: "feature" as const,
+  updated_at: at,
+  ...overrides,
+});
+
 export const PROJECT_IDS = [
   "11111111-1111-4111-8111-111111111111",
   "22222222-2222-4222-8222-222222222222",
@@ -53,18 +76,26 @@ export const TASK_IDS = [
   "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
 ] as const;
 
+export const DOCUMENT_IDS = [
+  "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1",
+  "b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2",
+  "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3",
+] as const;
+
 /**
- * Writes projects, and optionally task records, straight into storage,
+ * Writes projects, and optionally task and document records, straight into storage,
  * bypassing the API. Projects get ids from `PROJECT_IDS` in order.
  */
 export const seedProjects = (
   storage: Storage,
   names: string[],
   tasks: ReturnType<typeof taskRecord>[] = [],
+  documents: ReturnType<typeof featureRecord>[] = [],
 ) => {
   storage.setItem(
     LOCAL_STORE_KEY,
     JSON.stringify({
+      documents,
       projects: names.map((name, index) =>
         projectRecord(PROJECT_IDS[index] ?? crypto.randomUUID(), name),
       ),

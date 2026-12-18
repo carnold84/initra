@@ -151,13 +151,15 @@ export const useDeleteProject = () => {
     });
 
     const [nextProject] = remaining;
+    // Unsaved changes in a deleted project are not worth a warning.
     await (nextProject
       ? navigate({
+          ignoreBlocker: true,
           params: { projectId: nextProject.id },
           replace: true,
           to: "/projects/$projectId",
         })
-      : navigate({ replace: true, to: "/projects" }));
+      : navigate({ ignoreBlocker: true, replace: true, to: "/projects" }));
 
     // Not exact: this also drops queries nested under the project's key,
     // such as its tasks.

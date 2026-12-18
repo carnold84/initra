@@ -24,13 +24,20 @@ pnpm dev
 
 ## Data
 
-There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects in `localStorage` under `initra-store` and adds a short delay to mimic a network round trip.
+There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects, tasks and documents in `localStorage` under `initra-store` and adds a short delay to mimic a network round trip.
 
 - Input is validated with the zod schemas in `src/api/contracts.ts`.
-- Missing projects reject with `NotFoundError`, and invalid input rejects with `ValidationError` (`src/api/errors.ts`).
+- Missing records reject with `NotFoundError`, and invalid input rejects with `ValidationError` (`src/api/errors.ts`).
 - If stored data is unreadable, every call fails and the stored value is left untouched so it can be recovered. To start over, clear the `initra-store` key in your browser's storage.
+- Storage is re-read before every call, so tabs don't erase each other's changes. If two tabs edit the same document, the last save wins.
 
 To add a real backend, implement `Api` and swap it in `src/lib/api.ts`.
+
+### Documents
+
+A project's features are documents: a title and block content that saves as you type. `Document` is the general model, and `type` says which kind one is; `"feature"` is the only type so far. To add another, add it to `DOCUMENT_TYPES` in `src/api/contracts.ts`, describe it in `src/features/documents/types.ts` and create its route.
+
+Content is stored as [BlockNote](https://www.blocknotejs.org/) JSON. Only `document-editor.tsx` imports BlockNote, and it loads when a document is opened.
 
 ## Project layout
 

@@ -95,13 +95,78 @@ export type CreateTaskInput = z.input<typeof createTaskInputSchema>;
 export type UpdateTaskInput = z.input<typeof updateTaskInputSchema>;
 export type MoveTaskInput = z.input<typeof moveTaskInputSchema>;
 
+/**
+ * The kinds of document a project can hold. Each kind gets its own group in
+ * the sidebar, in this order.
+ */
+export const DOCUMENT_TYPES = ["feature"] as const;
+export const documentTypeSchema = z.enum(DOCUMENT_TYPES);
+export type DocumentType = z.infer<typeof documentTypeSchema>;
+
+/**
+ * A document's content: the editor's blocks, as JSON. Only the outer shape is
+ * checked, since what a block may hold is the editor's business.
+ */
+export const documentContentSchema = z.array(
+  z.looseObject({ type: z.string() }),
+);
+export type DocumentContent = z.infer<typeof documentContentSchema>;
+
+/** A document without its content, for listing. */
+export type ProjectDocumentSummary = {
+  createdAt: string;
+  id: string;
+  /** Order among the project's documents of the same type; smaller first. */
+  position: number;
+  projectId: string;
+  /** May be empty, for a document that has not been named yet. */
+  title: string;
+  type: DocumentType;
+  updatedAt: string;
+};
+
+/** A written document in a project, such as a feature. */
+export type ProjectDocument = ProjectDocumentSummary & {
+  content: DocumentContent;
+};
+
+/** Input accepted when creating a document. It starts without content. */
+export const createDocumentInputSchema = z.object({
+  title: z.string().trim().default(""),
+  type: documentTypeSchema,
+});
+
+/**
+ * Input accepted when updating a document. Omitted fields keep their current
+ * value. Unlike other titles, a document's may be blank.
+ */
+export const updateDocumentInputSchema = z.object({
+  content: documentContentSchema.optional(),
+  title: z.string().trim().optional(),
+});
+
+export type CreateDocumentInput = z.input<typeof createDocumentInputSchema>;
+export type UpdateDocumentInput = z.input<typeof updateDocumentInputSchema>;
+
 export type Api = {
+  /** Creates a document after the project's others of the same type. */
+  createDocument(
+    projectId: string,
+    input: CreateDocumentInput,
+  ): Promise<ProjectDocument>;
   createProject(input: CreateProjectInput): Promise<Project>;
   /** Creates a task at the end of its status column. */
   createTask(projectId: string, input: CreateTaskInput): Promise<Task>;
-  /** Deletes the project and all of its tasks. */
+  deleteDocument(documentId: string): Promise<ProjectDocumentSummary>;
+  /** Deletes the project and all of its tasks and documents. */
   deleteProject(projectId: string): Promise<Project>;
   deleteTask(taskId: string): Promise<Task>;
+  getDocument(documentId: string): Promise<ProjectDocument>;
+  /**
+   * A project's documents without their content, ordered by type (as in
+   * `DOCUMENT_TYPES`), then position.
+   */
+  getDocuments(projectId: string): Promise<ProjectDocumentSummary[]>;
   getProject(projectId: string): Promise<Project>;
   getProjects(): Promise<Project[]>;
   /** A project's tasks, ordered by status (as in `TASK_STATUSES`), then position. */
@@ -111,6 +176,10 @@ export type Api = {
    * order, since a move also renumbers the tasks around it.
    */
   moveTask(taskId: string, input: MoveTaskInput): Promise<Task[]>;
+  updateDocument(
+    documentId: string,
+    input: UpdateDocumentInput,
+  ): Promise<ProjectDocument>;
   updateProject(projectId: string, input: UpdateProjectInput): Promise<Project>;
   updateTask(taskId: string, input: UpdateTaskInput): Promise<Task>;
 };

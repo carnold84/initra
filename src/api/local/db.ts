@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { LOCAL_STORE_KEY } from "./constants";
 import {
+  type DocumentRecord,
+  documentRecordSchema,
   type ProjectRecord,
   projectRecordSchema,
   type TaskRecord,
@@ -8,12 +10,15 @@ import {
 } from "./records";
 
 const dataSchema = z.object({
+  // Data saved before documents existed has no `documents` key.
+  documents: z.array(documentRecordSchema).default([]),
   projects: z.array(projectRecordSchema),
   // Data saved before tasks existed has no `tasks` key, and must still load.
   tasks: z.array(taskRecordSchema).default([]),
 });
 
 type Data = {
+  documents: DocumentRecord[];
   projects: ProjectRecord[];
   tasks: TaskRecord[];
 };
@@ -32,11 +37,13 @@ export type Db = {
   update: () => void;
 };
 
+const emptyData = (): Data => ({ documents: [], projects: [], tasks: [] });
+
 const readData = (storage: Storage): { data: Data; error: Error | null } => {
   const json = storage.getItem(LOCAL_STORE_KEY);
 
   if (json === null) {
-    const data: Data = { projects: [], tasks: [] };
+    const data: Data = emptyData();
     storage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
     return { data, error: null };
   }
@@ -46,7 +53,7 @@ const readData = (storage: Storage): { data: Data; error: Error | null } => {
 
     if (!result.success) {
       return {
-        data: { projects: [], tasks: [] },
+        data: emptyData(),
         error: new Error("Stored project data is invalid."),
       };
     }
@@ -54,7 +61,7 @@ const readData = (storage: Storage): { data: Data; error: Error | null } => {
     return { data: result.data, error: null };
   } catch {
     return {
-      data: { projects: [], tasks: [] },
+      data: emptyData(),
       error: new Error("Stored project data could not be read."),
     };
   }

@@ -41,7 +41,7 @@ export const Route = createFileRoute("/projects/$projectId")({
 function ProjectLayout() {
   const { projectId } = Route.useParams();
   const { data, isFetching } = useProject(projectId);
-  const crumb = useMatches({
+  const Crumb = useMatches({
     select: (matches) =>
       matches.findLast((match) => match.staticData.crumb)?.staticData.crumb,
   });
@@ -55,7 +55,7 @@ function ProjectLayout() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                {crumb ? (
+                {Crumb ? (
                   <BreadcrumbLink
                     render={
                       <Link params={{ projectId }} to="/projects/$projectId">
@@ -67,11 +67,13 @@ function ProjectLayout() {
                   <BreadcrumbPage>{data.name}</BreadcrumbPage>
                 )}
               </BreadcrumbItem>
-              {crumb && (
+              {Crumb && (
                 <>
                   <BreadcrumbSeparator />
                   <BreadcrumbItem>
-                    <BreadcrumbPage>{crumb}</BreadcrumbPage>
+                    <BreadcrumbPage>
+                      {typeof Crumb === "string" ? Crumb : <Crumb />}
+                    </BreadcrumbPage>
                   </BreadcrumbItem>
                 </>
               )}

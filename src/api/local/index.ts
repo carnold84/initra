@@ -2,6 +2,7 @@ import type { Api } from "../contracts";
 import { TIME_OUT_MS } from "./constants";
 import type { LocalApiContext } from "./context";
 import { type Db, initDB } from "./db";
+import { createDocumentMethods } from "./documents";
 import { createProjectMethods } from "./projects";
 import { createTaskMethods } from "./tasks";
 
@@ -35,6 +36,7 @@ export const createLocalApi = (
   const context: LocalApiContext = { db, respond };
 
   return {
+    ...createDocumentMethods(context),
     ...createProjectMethods(context),
     ...createTaskMethods(context),
   };

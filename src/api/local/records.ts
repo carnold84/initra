@@ -1,6 +1,10 @@
 import { z } from "zod";
 import {
+  documentContentSchema,
+  documentTypeSchema,
   type Project,
+  type ProjectDocument,
+  type ProjectDocumentSummary,
   type Task,
   taskPrioritySchema,
   taskStatusSchema,
@@ -63,4 +67,42 @@ export const toTask = (record: TaskRecord): Task => ({
   status: record.status,
   title: record.title,
   updatedAt: record.updated_at,
+});
+
+/**
+ * A document as the local API keeps it in storage, in the same snake_case
+ * format as projects. Change it only with a migration.
+ */
+export const documentRecordSchema = z.object({
+  content: documentContentSchema,
+  /** Which format `content` is in; see `DOCUMENT_CONTENT_VERSION`. */
+  content_version: z.number().int().positive(),
+  created_at: z.iso.datetime(),
+  id: z.uuid(),
+  position: z.number().int().nonnegative(),
+  project_id: z.uuid(),
+  title: z.string(),
+  type: documentTypeSchema,
+  updated_at: z.iso.datetime(),
+});
+
+export type DocumentRecord = z.infer<typeof documentRecordSchema>;
+
+/** Maps a stored record to a listed document, leaving out its content. */
+export const toDocumentSummary = (
+  record: DocumentRecord,
+): ProjectDocumentSummary => ({
+  createdAt: record.created_at,
+  id: record.id,
+  position: record.position,
+  projectId: record.project_id,
+  title: record.title,
+  type: record.type,
+  updatedAt: record.updated_at,
+});
+
+/** Maps a stored record to the app's `ProjectDocument`. */
+export const toDocument = (record: DocumentRecord): ProjectDocument => ({
+  ...toDocumentSummary(record),
+  content: record.content,
 });
