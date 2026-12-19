@@ -81,7 +81,7 @@ export function DocumentPage({ document }: DocumentPageProps) {
         {/* The side padding lines the title up with the editor's text. */}
         <textarea
           aria-label="Title"
-          className="placeholder:text-muted-foreground/50 field-sizing-content w-full resize-none bg-transparent px-[54px] text-3xl font-bold outline-none"
+          className="placeholder:text-muted-foreground/50 field-sizing-content min-h-10 w-full resize-none bg-transparent px-13.5 text-3xl font-bold outline-none"
           onChange={(event) => handleTitleChange(event.target.value)}
           onKeyDown={handleTitleKeyDown}
           placeholder="Untitled"
@@ -91,7 +91,7 @@ export function DocumentPage({ document }: DocumentPageProps) {
         />
         <Suspense
           fallback={
-            <div className="flex flex-col gap-3 px-[54px]">
+            <div className="flex flex-col gap-3 px-13.5">
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-2/3" />
             </div>

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SidebarTrigger } from "@/components/ui/sidebar/sidebar";
+import { AppShellSidebarTrigger } from "@/components/layouts/app-shell";
 import { ProjectsEmptyState, projectsQueryOptions } from "@/features/projects";
 
 export const Route = createFileRoute("/projects/")({
@@ -24,7 +24,7 @@ function ProjectsIndexComponent() {
   return (
     <div className="flex size-full grow flex-col">
       <header className="flex h-16 shrink-0 items-center border-b px-4">
-        <SidebarTrigger className="-ml-1" />
+        <AppShellSidebarTrigger />
       </header>
       <div className="flex grow items-center justify-center p-4">
         <ProjectsEmptyState />

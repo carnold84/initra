@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { cn } from "cn";
+import type { ComponentProps, ReactNode } from "react";
 import { ModeToggle } from "@/components/mode-toggle";
 import {
   Sidebar,
@@ -6,6 +7,7 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarProvider,
+  SidebarTrigger,
 } from "@/components/ui/sidebar/sidebar";
 
 export type AppShellProps = {
@@ -18,7 +20,6 @@ export type AppShellProps = {
   nav?: ReactNode;
 };
 
-/** The app's frame: a sidebar with navigation, and the page in `<main>`. */
 export function AppShell({
   children,
   footerActions,
@@ -38,4 +39,11 @@ export function AppShell({
       <main className="grow">{children}</main>
     </SidebarProvider>
   );
+}
+
+export function AppShellSidebarTrigger({
+  className,
+  ...rest
+}: ComponentProps<typeof SidebarTrigger>) {
+  return <SidebarTrigger className={cn("-ml-1", className)} {...rest} />;
 }

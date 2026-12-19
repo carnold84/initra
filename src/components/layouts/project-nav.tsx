@@ -6,7 +6,6 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar/sidebar";
 
-/** The sections of a project, in the order the sidebar lists them. */
 const sections = [
   { icon: SquareKanban, label: "Tasks", to: "/projects/$projectId/tasks" },
 ] as const;
@@ -15,7 +14,6 @@ export type ProjectNavProps = {
   projectId: string;
 };
 
-/** Sidebar links to the sections of the open project. */
 export function ProjectNav({ projectId }: ProjectNavProps) {
   const matchRoute = useMatchRoute();
 
