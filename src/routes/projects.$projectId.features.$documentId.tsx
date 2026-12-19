@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { z } from "zod";
 import { NotFoundError } from "@/api/errors";
 import {
   DocumentCrumb,
@@ -6,6 +7,7 @@ import {
   documentQueryOptions,
   useDocument,
 } from "@/features/documents";
+import { DocumentTasks } from "@/features/tasks";
 
 export const Route = createFileRoute(
   "/projects/$projectId/features/$documentId",
@@ -35,6 +37,8 @@ export const Route = createFileRoute(
     staleReloadMode: "blocking",
   },
   staticData: { crumb: FeatureCrumb },
+  // The open task lives in the URL, so it can be linked to and Back closes it.
+  validateSearch: z.object({ task: z.string().optional() }),
 });
 
 function FeatureCrumb() {
@@ -43,7 +47,19 @@ function FeatureCrumb() {
 
 function FeatureComponent() {
   const { documentId, projectId } = Route.useParams();
+  const { task: openTaskId } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { data: document } = useDocument(projectId, documentId);
 
-  return <DocumentPage document={document} key={document.id} />;
+  return (
+    <DocumentPage document={document} key={document.id}>
+      <DocumentTasks
+        document={document}
+        onCloseTask={() => {
+          void navigate({ resetScroll: false, search: {} });
+        }}
+        openTaskId={openTaskId}
+      />
+    </DocumentPage>
+  );
 }

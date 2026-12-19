@@ -43,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useDeleteTask, useUpdateTask } from "../api";
 import { PRIORITY_LABELS, STATUS_LABELS } from "../labels";
+import { DocumentField } from "./document-field";
 
 const NO_PRIORITY = "none";
 type PriorityValue = TaskPriority | typeof NO_PRIORITY;
@@ -149,6 +150,8 @@ export function TaskSheet({ onClose, task }: TaskSheetProps) {
     task.priority ?? NO_PRIORITY,
   );
 
+  const [documentId, setDocumentId] = useState(task.documentId);
+
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       reset();
@@ -162,6 +165,9 @@ export function TaskSheet({ onClose, task }: TaskSheetProps) {
     const data = new FormData(evt.currentTarget);
     const result = updateTaskInputSchema.safeParse({
       description: data.get("description"),
+      // Sent only when changed, so other edits save even if the document it
+      // was assigned to has since been deleted.
+      ...(documentId !== task.documentId && { documentId }),
       priority: priority === NO_PRIORITY ? null : priority,
       title: data.get("title") ?? "",
     });
@@ -261,6 +267,12 @@ export function TaskSheet({ onClose, task }: TaskSheetProps) {
                 </SelectContent>
               </Select>
             </Field>
+            <DocumentField
+              disabled={isPending}
+              onChange={setDocumentId}
+              projectId={task.projectId}
+              value={documentId}
+            />
           </FieldGroup>
           <SheetFooter className="mt-auto flex-row justify-between">
             <DeleteTaskDialog onDeleted={onClose} task={task} />

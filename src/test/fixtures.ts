@@ -19,6 +19,7 @@ export const projectRecord = (id: string, name: string) => ({
 
 type TaskRecordOverrides = {
   description?: string | null;
+  document_id?: string | null;
   position?: number;
   priority?: "high" | "low" | "medium" | null;
   status?: TaskStatus;

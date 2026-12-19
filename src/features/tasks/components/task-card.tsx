@@ -3,7 +3,6 @@ import { cn } from "cn";
 import { Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "@/api/contracts";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,7 +12,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PRIORITY_LABELS, STATUS_LABELS } from "../labels";
+import { DocumentBadge } from "@/features/documents";
+import { STATUS_LABELS } from "../labels";
+import { PriorityBadge } from "./priority-badge";
 
 export type TaskCardProps = {
   className?: string;
@@ -25,7 +26,8 @@ export type TaskCardProps = {
 
 /**
  * One task on the board. The title link covers the whole card, so clicking
- * anywhere opens the task; the actions menu sits above that link.
+ * anywhere opens the task; the actions menu and the link to the document the
+ * task is assigned to sit above that link.
  */
 export function TaskCard({ className, handle, onMove, task }: TaskCardProps) {
   const firstLine = task.description?.split("\n")[0];
@@ -82,10 +84,17 @@ export function TaskCard({ className, handle, onMove, task }: TaskCardProps) {
       {firstLine && (
         <p className="text-muted-foreground line-clamp-1">{firstLine}</p>
       )}
-      {task.priority && (
-        <Badge variant={task.priority === "high" ? "destructive" : "secondary"}>
-          {PRIORITY_LABELS[task.priority]}
-        </Badge>
+      {(task.priority || task.documentId) && (
+        <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+          {task.priority && <PriorityBadge priority={task.priority} />}
+          {task.documentId && (
+            <DocumentBadge
+              className="relative z-10"
+              documentId={task.documentId}
+              projectId={task.projectId}
+            />
+          )}
+        </div>
       )}
     </div>
   );

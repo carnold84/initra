@@ -336,6 +336,7 @@ describe("createLocalApi tasks", () => {
     expect(task).toEqual({
       createdAt: completedAt(NOW),
       description: null,
+      documentId: null,
       id: task.id,
       position: 0,
       priority: null,
@@ -348,6 +349,7 @@ describe("createLocalApi tasks", () => {
       {
         created_at: task.createdAt,
         description: null,
+        document_id: null,
         id: task.id,
         position: 0,
         priority: null,
@@ -661,5 +663,93 @@ describe("createLocalApi documents", () => {
     await settle(api.deleteProject(PROJECT_IDS[0]));
 
     expect(ids(readStored().documents)).toEqual([DOCUMENT_IDS[1]]);
+  });
+});
+
+describe("createLocalApi task assignment", () => {
+  const setupAssigned = () =>
+    setup(
+      JSON.stringify({
+        documents: [
+          featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
+          featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "Elsewhere"),
+        ],
+        projects: [
+          projectRecord(PROJECT_IDS[0], "Alpha"),
+          projectRecord(PROJECT_IDS[1], "Beta"),
+        ],
+        tasks: [
+          taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Assigned", {
+            document_id: DOCUMENT_IDS[0],
+          }),
+          // Saved before tasks could be assigned: no `document_id` key.
+          taskRecord(TASK_IDS[1], PROJECT_IDS[0], "Old", { position: 1 }),
+        ],
+      }),
+    );
+
+  it("loads tasks saved before they could be assigned", async () => {
+    const { api } = setupAssigned();
+
+    const tasks = await settle(api.getTasks(PROJECT_IDS[0]));
+
+    expect(tasks.map((t) => t.documentId)).toEqual([DOCUMENT_IDS[0], null]);
+  });
+
+  it("creates a task assigned to a document", async () => {
+    const { api, readStored } = setupAssigned();
+
+    const task = await settle(
+      api.createTask(PROJECT_IDS[0], {
+        documentId: DOCUMENT_IDS[0],
+        title: "New",
+      }),
+    );
+
+    expect(task.documentId).toBe(DOCUMENT_IDS[0]);
+    expect(readStored().tasks[2].document_id).toBe(DOCUMENT_IDS[0]);
+  });
+
+  it("assigns, keeps and clears a task's document", async () => {
+    const { api } = setupAssigned();
+    const update = async (input: Parameters<typeof api.updateTask>[1]) =>
+      (await settle(api.updateTask(TASK_IDS[1], input))).documentId;
+
+    expect(await update({ documentId: DOCUMENT_IDS[0] })).toBe(DOCUMENT_IDS[0]);
+    expect(await update({ title: "Renamed" })).toBe(DOCUMENT_IDS[0]);
+    expect(await update({ documentId: null })).toBeNull();
+  });
+
+  it.each([
+    ["a missing document", DOCUMENT_IDS[2], NotFoundError],
+    ["another project's document", DOCUMENT_IDS[1], ValidationError],
+  ])("rejects %s without saving", async (_label, documentId, error) => {
+    const { api, readStored } = setupAssigned();
+    const before = readStored();
+
+    await expect(
+      settle(api.createTask(PROJECT_IDS[0], { documentId, title: "New" })),
+    ).rejects.toBeInstanceOf(error);
+    await expect(
+      settle(api.updateTask(TASK_IDS[0], { documentId })),
+    ).rejects.toBeInstanceOf(error);
+    expect(readStored()).toEqual(before);
+  });
+
+  it("keeps a deleted document's tasks, unassigned", async () => {
+    const { api, readStored } = setupAssigned();
+    const [assigned, old] = readStored().tasks;
+    vi.setSystemTime(new Date("2026-02-01T00:00:00.000Z"));
+
+    await settle(api.deleteDocument(DOCUMENT_IDS[0]));
+
+    expect(readStored().tasks).toEqual([
+      {
+        ...assigned,
+        document_id: null,
+        updated_at: completedAt(new Date("2026-02-01T00:00:00.000Z")),
+      },
+      old,
+    ]);
   });
 });

@@ -2,6 +2,7 @@ import { Ellipsis } from "lucide-react";
 import {
   type KeyboardEvent,
   lazy,
+  type ReactNode,
   Suspense,
   useEffect,
   useRef,
@@ -23,6 +24,8 @@ const DocumentEditor = lazy(async () => {
 });
 
 export type DocumentPageProps = {
+  /** Shown between the title and the content. */
+  children?: ReactNode;
   document: ProjectDocument;
 };
 
@@ -31,7 +34,7 @@ export type DocumentPageProps = {
  * the document's id: it reads the title and content only when it mounts, so
  * refetching never replaces what is being typed.
  */
-export function DocumentPage({ document }: DocumentPageProps) {
+export function DocumentPage({ children, document }: DocumentPageProps) {
   const [title, setTitle] = useState(document.title);
   const [initialContent] = useState(document.content);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -89,6 +92,7 @@ export function DocumentPage({ document }: DocumentPageProps) {
           rows={1}
           value={title}
         />
+        {children}
         <Suspense
           fallback={
             <div className="flex flex-col gap-3 px-13.5">

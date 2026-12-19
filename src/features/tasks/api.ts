@@ -1,7 +1,7 @@
 import {
   type QueryClient,
-  queryOptions,
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import type {
   UpdateTaskInput,
 } from "@/api/contracts";
 import { moveInOrder, sortTasks } from "@/api/task-order";
+import { taskKeys, tasksQueryOptions } from "@/lib/task-queries";
 import { useApi } from "@/lib/use-api";
 
 /** What the tasks queries need. The router context has this shape. */
@@ -20,19 +21,6 @@ export type TasksDeps = {
   api: Api;
   queryClient: QueryClient;
 };
-
-export const taskKeys = {
-  // Nested under the project's own key, ["projects", projectId], so removing
-  // a deleted project's queries also removes its tasks.
-  list: (projectId: string) => ["projects", projectId, "tasks"] as const,
-  move: (projectId: string) => ["moveTask", projectId] as const,
-};
-
-export const tasksQueryOptions = ({ api }: TasksDeps, projectId: string) =>
-  queryOptions({
-    queryFn: () => api.getTasks(projectId),
-    queryKey: taskKeys.list(projectId),
-  });
 
 const useTasksDeps = (): TasksDeps => ({
   api: useApi(),
@@ -42,6 +30,16 @@ const useTasksDeps = (): TasksDeps => ({
 /** A project's tasks, in board order: by status, then position. */
 export const useTasks = (projectId: string) =>
   useSuspenseQuery(tasksQueryOptions(useTasksDeps(), projectId));
+
+/**
+ * The tasks assigned to a document, in board order. Does not suspend, so the
+ * document can be read and edited while they load or if they fail to.
+ */
+export const useDocumentTasks = (projectId: string, documentId: string) =>
+  useQuery({
+    ...tasksQueryOptions(useTasksDeps(), projectId),
+    select: (tasks) => tasks.filter((task) => task.documentId === documentId),
+  });
 
 type FlowOptions = {
   /** Called as soon as the change is saved. */

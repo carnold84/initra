@@ -45,6 +45,8 @@ export const toProject = (record: ProjectRecord): Project => ({
 export const taskRecordSchema = z.object({
   created_at: z.iso.datetime(),
   description: z.string().nullish(),
+  /** Missing from tasks saved before they could be assigned. */
+  document_id: z.uuid().nullish(),
   id: z.uuid(),
   position: z.number().int().nonnegative(),
   priority: taskPrioritySchema.nullish(),
@@ -60,6 +62,7 @@ export type TaskRecord = z.infer<typeof taskRecordSchema>;
 export const toTask = (record: TaskRecord): Task => ({
   createdAt: record.created_at,
   description: record.description ?? null,
+  documentId: record.document_id ?? null,
   id: record.id,
   position: record.position,
   priority: record.priority ?? null,

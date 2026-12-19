@@ -11,7 +11,10 @@ import type { Db } from "./db";
 import { findProjectRecord } from "./projects";
 import { type DocumentRecord, toDocument, toDocumentSummary } from "./records";
 
-const findDocumentRecord = (db: Db, documentId: string): DocumentRecord => {
+export const findDocumentRecord = (
+  db: Db,
+  documentId: string,
+): DocumentRecord => {
   const record = db.data.documents.find((d) => d.id === documentId);
 
   if (!record) {
@@ -62,8 +65,14 @@ export const createDocumentMethods = ({
   deleteDocument: (documentId) =>
     respond(() => {
       const record = findDocumentRecord(db, documentId);
+      const now = new Date().toISOString();
 
       db.data.documents = db.data.documents.filter((d) => d.id !== documentId);
+      db.data.tasks = db.data.tasks.map((t) =>
+        t.document_id === documentId
+          ? { ...t, document_id: null, updated_at: now }
+          : t,
+      );
       db.update();
 
       return toDocumentSummary(record);

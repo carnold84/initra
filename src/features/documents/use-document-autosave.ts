@@ -32,7 +32,12 @@ export const useDocumentAutosave = ({
       void autosaver.flush();
       return hasUnsavedChanges;
     },
-    shouldBlockFn: async () => !(await autosaver.flush()),
+    shouldBlockFn: async ({ current, next }) => {
+      const isSaved = await autosaver.flush();
+      // Opening a task over the page changes only the search, so the unsaved
+      // changes stay on screen and there is nothing to warn about.
+      return !isSaved && next.pathname !== current.pathname;
+    },
     withResolver: true,
   });
 

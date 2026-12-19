@@ -12,8 +12,10 @@ import type {
   CreateDocumentInput,
   ProjectDocument,
   ProjectDocumentSummary,
+  Task,
   UpdateDocumentInput,
 } from "@/api/contracts";
+import { taskKeys, tasksQueryOptions } from "@/lib/task-queries";
 import { useApi } from "@/lib/use-api";
 import { DOCUMENT_TYPE_INFO } from "./types";
 
@@ -141,7 +143,22 @@ export const useSaveDocument = (projectId: string, documentId: string) => {
 };
 
 /**
- * Deletes a document and, if it is open, goes to the project's tasks.
+ * How many tasks are assigned to a document. Loads only while `enabled`, since
+ * every document in the sidebar has a delete dialog that may never open.
+ */
+export const useAssignedTaskCount = (
+  { id, projectId }: Pick<ProjectDocumentSummary, "id" | "projectId">,
+  { enabled }: { enabled: boolean },
+) =>
+  useQuery({
+    ...tasksQueryOptions(useDocumentsDeps(), projectId),
+    enabled,
+    select: (tasks) => tasks.filter((task) => task.documentId === id).length,
+  });
+
+/**
+ * Deletes a document, which unassigns its tasks, and, if it is open, goes to
+ * the project's tasks.
  * Resolves to `true` on success, or `false` if deleting failed.
  */
 export const useDeleteDocument = (projectId: string) => {
@@ -183,6 +200,15 @@ export const useDeleteDocument = (projectId: string) => {
       documents?.filter((d) => d.id !== documentId),
     );
     void queryClient.invalidateQueries({ exact: true, queryKey });
+    queryClient.setQueryData<Task[]>(taskKeys.list(projectId), (tasks) =>
+      tasks?.map((task) =>
+        task.documentId === documentId ? { ...task, documentId: null } : task,
+      ),
+    );
+    void queryClient.invalidateQueries({
+      exact: true,
+      queryKey: taskKeys.list(projectId),
+    });
     queryClient.removeQueries({
       queryKey: documentKeys.detail(projectId, documentId),
     });

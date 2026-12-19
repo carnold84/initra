@@ -11,6 +11,10 @@ export {
   useDocuments,
 } from "./api";
 export {
+  DocumentBadge,
+  type DocumentBadgeProps,
+} from "./components/document-badge";
+export {
   DocumentCrumb,
   type DocumentCrumbProps,
 } from "./components/document-crumb";
@@ -19,3 +23,4 @@ export {
   DocumentPage,
   type DocumentPageProps,
 } from "./components/document-page";
+export { DOCUMENT_TYPE_INFO, documentTitle } from "./types";

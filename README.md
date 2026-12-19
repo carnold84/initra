@@ -37,6 +37,8 @@ To add a real backend, implement `Api` and swap it in `src/lib/api.ts`.
 
 A project's features are documents: a title and block content that saves as you type. `Document` is the general model, and `type` says which kind one is; `"feature"` is the only type so far. To add another, add it to `DOCUMENT_TYPES` in `src/api/contracts.ts`, describe it in `src/features/documents/types.ts` and create its route.
 
+A task can be assigned to one document in its project, of any type, through its `documentId`. The document's page lists its tasks. Deleting a document keeps its tasks and unassigns them.
+
 Content is stored as [BlockNote](https://www.blocknotejs.org/) JSON. Only `document-editor.tsx` imports BlockNote, and it loads when a document is opened.
 
 ## Project layout

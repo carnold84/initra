@@ -53,6 +53,8 @@ export type TaskPriority = z.infer<typeof taskPrioritySchema>;
 export type Task = {
   createdAt: string;
   description: string | null;
+  /** The document, of any type, the task is assigned to, if any. */
+  documentId: string | null;
   id: string;
   priority: TaskPriority | null;
   /** Order within the task's status column only; smaller comes first. */
@@ -65,10 +67,15 @@ export type Task = {
 
 /**
  * Input accepted when creating a task. Titles are trimmed and must not be
- * blank. Status defaults to `"todo"`; a missing priority is stored as `null`.
+ * blank. Status defaults to `"todo"`; a missing priority or document is stored
+ * as `null`. The document must belong to the task's project.
  */
 export const createTaskInputSchema = z.object({
   description: optionalTextSchema,
+  documentId: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
   priority: taskPrioritySchema.nullish().transform((value) => value ?? null),
   status: taskStatusSchema.default("todo"),
   title: z.string().trim().min(1, "Title is required."),
@@ -76,10 +83,10 @@ export const createTaskInputSchema = z.object({
 
 /**
  * Input accepted when updating a task. Omitted fields keep their current
- * value. A task changes column only through `moveTask`, so status is not here.
+ * value; `documentId: null` unassigns the task. A task changes column only through `moveTask`, so status is not here.
  */
 export const updateTaskInputSchema = createTaskInputSchema
-  .pick({ description: true, priority: true, title: true })
+  .pick({ description: true, documentId: true, priority: true, title: true })
   .partial();
 
 /**
@@ -157,6 +164,7 @@ export type Api = {
   createProject(input: CreateProjectInput): Promise<Project>;
   /** Creates a task at the end of its status column. */
   createTask(projectId: string, input: CreateTaskInput): Promise<Task>;
+  /** Deletes a document. Tasks assigned to it are kept, but unassigned. */
   deleteDocument(documentId: string): Promise<ProjectDocumentSummary>;
   /** Deletes the project and all of its tasks and documents. */
   deleteProject(projectId: string): Promise<Project>;

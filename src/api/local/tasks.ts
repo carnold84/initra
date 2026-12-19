@@ -4,10 +4,11 @@ import {
   moveTaskInputSchema,
   updateTaskInputSchema,
 } from "../contracts";
-import { NotFoundError } from "../errors";
+import { NotFoundError, ValidationError } from "../errors";
 import { moveInOrder, sortTasks } from "../task-order";
 import { type LocalApiContext, parse } from "./context";
 import type { Db } from "./db";
+import { findDocumentRecord } from "./documents";
 import { findProjectRecord } from "./projects";
 import { type TaskRecord, toTask } from "./records";
 
@@ -24,6 +25,15 @@ const findTaskRecord = (db: Db, taskId: string): TaskRecord => {
 const projectTasks = (db: Db, projectId: string) =>
   db.data.tasks.filter((t) => t.project_id === projectId);
 
+/** Throws unless tasks of the project can be assigned to the document. */
+const checkAssignable = (db: Db, projectId: string, documentId: string) => {
+  if (findDocumentRecord(db, documentId).project_id !== projectId) {
+    throw new ValidationError(
+      "Tasks can only be assigned to documents in the same project.",
+    );
+  }
+};
+
 type TaskMethods = Pick<
   Api,
   "createTask" | "deleteTask" | "getTasks" | "moveTask" | "updateTask"
@@ -36,10 +46,15 @@ export const createTaskMethods = ({
   createTask: (projectId, input) =>
     respond(() => {
       findProjectRecord(db, projectId);
-      const { description, priority, status, title } = parse(
+      const { description, documentId, priority, status, title } = parse(
         createTaskInputSchema,
         input,
       );
+
+      if (documentId) {
+        checkAssignable(db, projectId, documentId);
+      }
+
       const column = projectTasks(db, projectId).filter(
         (t) => t.status === status,
       );
@@ -47,6 +62,7 @@ export const createTaskMethods = ({
       const record: TaskRecord = {
         created_at: now,
         description,
+        document_id: documentId,
         id: crypto.randomUUID(),
         position: Math.max(-1, ...column.map((t) => t.position)) + 1,
         priority,
@@ -95,12 +111,21 @@ export const createTaskMethods = ({
     respond(() => {
       const record = findTaskRecord(db, taskId);
       const changes = parse(updateTaskInputSchema, input);
+
+      if (changes.documentId) {
+        checkAssignable(db, record.project_id, changes.documentId);
+      }
+
       const updatedRecord: TaskRecord = {
         ...record,
         description:
           changes.description === undefined
             ? record.description
             : changes.description,
+        document_id:
+          changes.documentId === undefined
+            ? record.document_id
+            : changes.documentId,
         priority:
           changes.priority === undefined ? record.priority : changes.priority,
         title: changes.title ?? record.title,

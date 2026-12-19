@@ -8,6 +8,8 @@ import { useCreateTask } from "../api";
 import { STATUS_LABELS } from "../labels";
 
 export type AddTaskFormProps = {
+  /** The document to assign new tasks to, if any. */
+  documentId?: string;
   projectId: string;
   status: TaskStatus;
 };
@@ -16,7 +18,11 @@ export type AddTaskFormProps = {
  * An "Add task" button that becomes a title field. Enter saves and keeps the
  * field open for the next task; Escape closes it.
  */
-export function AddTaskForm({ projectId, status }: AddTaskFormProps) {
+export function AddTaskForm({
+  documentId,
+  projectId,
+  status,
+}: AddTaskFormProps) {
   const { createTask, error, reset } = useCreateTask(projectId);
   const [isOpen, setIsOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -33,7 +39,11 @@ export function AddTaskForm({ projectId, status }: AddTaskFormProps) {
   const handleSubmit = (evt: SubmitEvent<HTMLFormElement>) => {
     evt.preventDefault();
 
-    const result = createTaskInputSchema.safeParse({ status, title });
+    const result = createTaskInputSchema.safeParse({
+      documentId,
+      status,
+      title,
+    });
 
     if (!result.success) {
       setValidationError(result.error.issues[0]?.message ?? "Invalid task.");

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { useDeleteDocument } from "../api";
+import { useAssignedTaskCount, useDeleteDocument } from "../api";
 import { DOCUMENT_TYPE_INFO, documentTitle } from "../types";
 
 export type DeleteDocumentDialogProps = {
@@ -23,6 +23,12 @@ export type DeleteDocumentDialogProps = {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 };
+
+/** What to tell the user about the tasks assigned to a deleted document. */
+const tasksNotice = (count: number) =>
+  count === 1
+    ? "Its 1 task will be kept, but no longer assigned to it."
+    : `Its ${count} tasks will be kept, but no longer assigned to it.`;
 
 /** Asks for confirmation, then deletes a document. */
 export function DeleteDocumentDialog({
@@ -32,6 +38,11 @@ export function DeleteDocumentDialog({
 }: DeleteDocumentDialogProps) {
   const { deleteDocument, error, isPending, reset } = useDeleteDocument(
     document.projectId,
+  );
+
+  const { data: taskCount, isError: isCountUnknown } = useAssignedTaskCount(
+    document,
+    { enabled: isOpen },
   );
 
   const handleOpenChange = (open: boolean) => {
@@ -61,6 +72,10 @@ export function DeleteDocumentDialog({
               Are you sure you want to delete this{" "}
               {DOCUMENT_TYPE_INFO[document.type].noun}? This action cannot be
               undone.
+              {Boolean(taskCount) && ` ${tasksNotice(taskCount ?? 0)}`}
+              {isCountUnknown &&
+                taskCount === undefined &&
+                " Any tasks assigned to it will be kept, but no longer assigned to it."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
