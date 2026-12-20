@@ -13,10 +13,26 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 const isTheme = (value: unknown): value is Theme =>
   THEMES.includes(value as Theme);
 
-/** Reads the saved theme, falling back to "system" for missing or bad values. */
+/**
+ * Reads the saved theme, falling back to "system" for missing or bad values,
+ * or when storage is unavailable (e.g. blocked cookies).
+ */
 export const readStoredTheme = (): Theme => {
-  const stored = localStorage.getItem(THEME_STORAGE_KEY);
-  return isTheme(stored) ? stored : "system";
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return isTheme(stored) ? stored : "system";
+  } catch {
+    return "system";
+  }
+};
+
+/** Saves the theme, if storage is available. */
+const storeTheme = (theme: Theme) => {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // The choice still applies until the page is reloaded.
+  }
 };
 
 type ThemeState = {
@@ -26,7 +42,7 @@ type ThemeState = {
 
 export const useThemeStore = create<ThemeState>((set) => ({
   setTheme: (theme) => {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    storeTheme(theme);
     set({ theme });
   },
   theme: readStoredTheme(),

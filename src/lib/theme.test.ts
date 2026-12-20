@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTheme, readStoredTheme, THEME_STORAGE_KEY } from "./theme";
 
 beforeEach(() => {
@@ -17,6 +17,14 @@ describe("readStoredTheme", () => {
     }
 
     expect(readStoredTheme()).toBe(expected);
+  });
+
+  it("falls back to system when storage is unavailable", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Access is denied.", "SecurityError");
+    });
+
+    expect(readStoredTheme()).toBe("system");
   });
 });
 

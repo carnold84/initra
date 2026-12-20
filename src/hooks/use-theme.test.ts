@@ -1,6 +1,6 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeEffect } from "@/components/theme-effect";
 import { THEME_STORAGE_KEY, useThemeStore } from "@/lib/theme";
 import { mockSystemTheme } from "@/test/match-media";
@@ -39,6 +39,22 @@ describe("useTheme", () => {
       theme: "dark",
     });
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+  });
+
+  it("applies a choice that cannot be stored", () => {
+    mockSystemTheme(false);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is full.", "QuotaExceededError");
+    });
+    const { result } = renderHook(() => useTheme());
+
+    act(() => result.current.setTheme("dark"));
+
+    expect(result.current).toMatchObject({
+      resolvedTheme: "dark",
+      theme: "dark",
+    });
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
 });
 

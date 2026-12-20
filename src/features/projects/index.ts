@@ -14,6 +14,7 @@ export {
   CreateProjectDialog,
   type CreateProjectDialogProps,
 } from "./components/create-project-dialog";
+export { ProjectNav, type ProjectNavProps } from "./components/project-nav";
 export {
   ProjectSettingsDialog,
   type ProjectSettingsProps,
