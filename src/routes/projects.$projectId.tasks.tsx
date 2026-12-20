@@ -14,7 +14,6 @@ export const Route = createFileRoute("/projects/$projectId/tasks")({
       ...tasksQueryOptions(context, projectId),
       staleTime: "static",
     }),
-  staticData: { crumbs: ["Tasks"] },
   // The open task lives in the URL, so it can be linked to and Back closes it.
   validateSearch: z.object({ task: z.string().optional() }),
 });

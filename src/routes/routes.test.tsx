@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PROJECT_IDS } from "@/test/fixtures";
 import { findOpenProject } from "@/test/queries";
@@ -30,18 +30,6 @@ describe("routes", () => {
       );
     });
     await findOpenProject("Beta");
-  });
-
-  it("shows the project and section in the breadcrumb", async () => {
-    renderApp(`/projects/${PROJECT_IDS[0]}/tasks`, { projects: ["Alpha"] });
-
-    const breadcrumb = await screen.findByRole("navigation", {
-      name: "breadcrumb",
-    });
-    expect(
-      within(breadcrumb).getByRole("link", { name: "Alpha" }),
-    ).toBeTruthy();
-    expect(within(breadcrumb).getByText("Tasks")).toBeTruthy();
   });
 
   it("marks the current section active in the sidebar", async () => {

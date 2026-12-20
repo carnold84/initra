@@ -132,6 +132,7 @@
     @apply bg-background text-foreground;
   }
   html {
-    @apply font-sans;
+    /* Keep what is scrolled into view clear of the sticky header. */
+    @apply scroll-pt-16 font-sans;
   }
 }

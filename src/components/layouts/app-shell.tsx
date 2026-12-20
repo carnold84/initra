@@ -36,7 +36,7 @@ export function AppShell({
           {footerActions}
         </SidebarFooter>
       </Sidebar>
-      <main className="grow">{children}</main>
+      <main className="min-w-0 grow">{children}</main>
     </SidebarProvider>
   );
 }

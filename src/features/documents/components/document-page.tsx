@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { ProjectDocument } from "@/api/contracts";
+import { HeaderActionsPortal } from "@/components/layouts/header-actions-portal";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { documentTitle } from "../types";
@@ -66,8 +67,8 @@ export function DocumentPage({ children, document }: DocumentPageProps) {
   };
 
   return (
-    <div className="flex grow flex-col gap-4 p-4">
-      <div className="flex h-8 items-center justify-end gap-2">
+    <div className="flex grow flex-col p-4">
+      <HeaderActionsPortal>
         <SaveIndicator onRetry={() => void retry()} status={status} />
         <DocumentMenu
           document={document}
@@ -78,8 +79,8 @@ export function DocumentPage({ children, document }: DocumentPageProps) {
             </Button>
           }
         />
-      </div>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-16">
+      </HeaderActionsPortal>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pt-4 pb-16">
         <h1 className="sr-only">{documentTitle({ title })}</h1>
         {/* The side padding lines the title up with the editor's text. */}
         <textarea

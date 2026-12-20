@@ -14,10 +14,6 @@ export {
   DocumentBadge,
   type DocumentBadgeProps,
 } from "./components/document-badge";
-export {
-  DocumentCrumb,
-  type DocumentCrumbProps,
-} from "./components/document-crumb";
 export { DocumentNav, type DocumentNavProps } from "./components/document-nav";
 export {
   DocumentPage,

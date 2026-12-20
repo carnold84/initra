@@ -1,23 +1,9 @@
-import {
-  createFileRoute,
-  Link,
-  notFound,
-  Outlet,
-  useMatches,
-} from "@tanstack/react-router";
-import { Fragment } from "react";
+import { createFileRoute, notFound, Outlet } from "@tanstack/react-router";
+import { useState } from "react";
 import { NotFoundError } from "@/api/errors";
 import { AppShellSidebarTrigger } from "@/components/layouts/app-shell";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
+import { HeaderActionsContext } from "@/components/layouts/header-actions-context";
 import { Separator } from "@/components/ui/separator";
-import { Spinner } from "@/components/ui/spinner";
 import { projectQueryOptions, useProject } from "@/features/projects";
 
 export const Route = createFileRoute("/projects/$projectId")({
@@ -41,60 +27,28 @@ export const Route = createFileRoute("/projects/$projectId")({
 /** The frame of an open project: its header, then the current section. */
 function ProjectLayout() {
   const { projectId } = Route.useParams();
-  const { data, isFetching } = useProject(projectId);
-  const crumbs = useMatches().flatMap((match) => match.staticData.crumbs ?? []);
+  const { data } = useProject(projectId);
+  const [actionsElement, setActionsElement] = useState<HTMLElement | null>(
+    null,
+  );
 
   return (
     <div className="flex min-h-full grow flex-col">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
-        <div className="flex items-center gap-2">
-          <AppShellSidebarTrigger />
+      <header className="bg-background sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <AppShellSidebarTrigger className="shrink-0" />
           <Separator className="mr-2 h-4 self-center!" orientation="vertical" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                {crumbs.length > 0 ? (
-                  <BreadcrumbLink
-                    render={
-                      <Link params={{ projectId }} to="/projects/$projectId">
-                        {data.name}
-                      </Link>
-                    }
-                  />
-                ) : (
-                  <BreadcrumbPage>{data.name}</BreadcrumbPage>
-                )}
-              </BreadcrumbItem>
-              {crumbs.map((Crumb, index) => {
-                const label = typeof Crumb === "string" ? Crumb : <Crumb />;
-
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: A crumb is identified by its level
-                  <Fragment key={index}>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                      {index === crumbs.length - 1 ? (
-                        <BreadcrumbPage>{label}</BreadcrumbPage>
-                      ) : (
-                        label
-                      )}
-                    </BreadcrumbItem>
-                  </Fragment>
-                );
-              })}
-            </BreadcrumbList>
-          </Breadcrumb>
+          <p className="truncate text-sm">{data.name}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {isFetching && (
-            <>
-              <p className="text-sm text-gray-400">Refreshing</p>
-              <Spinner />
-            </>
-          )}
-        </div>
+        {/* Pages fill this in with HeaderActionsPortal. */}
+        <div
+          className="flex shrink-0 items-center gap-2"
+          ref={setActionsElement}
+        />
       </header>
-      <Outlet />
+      <HeaderActionsContext value={actionsElement}>
+        <Outlet />
+      </HeaderActionsContext>
     </div>
   );
 }

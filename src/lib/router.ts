@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
-import type { ComponentType } from "react";
 import type { Api } from "@/api/contracts";
 import { LoadingScreen } from "@/components/loading-screen";
 import { NotFound } from "@/components/not-found";
@@ -37,14 +36,5 @@ declare module "@tanstack/react-router" {
   // biome-ignore lint/style/useConsistentTypeDefinitions: This is the requirement of the type definition
   interface Register {
     router: ReturnType<typeof createAppRouter>;
-  }
-
-  // biome-ignore lint/style/useConsistentTypeDefinitions: Module augmentation needs an interface
-  interface StaticDataRouteOption {
-    /**
-     * The levels a route adds to the page's breadcrumb, after those of its
-     * parent routes. Each is text, or a component when it depends on data.
-     */
-    crumbs?: readonly (string | ComponentType)[];
   }
 }

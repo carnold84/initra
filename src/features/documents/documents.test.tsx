@@ -36,18 +36,26 @@ describe("features", () => {
     expect((await findTitle()).value).toBe("Login");
     expect(router.state.location.pathname).toBe(featurePath(login.id));
     expect(await screen.findByText("Sign in with email")).toBeTruthy();
-    const breadcrumb = screen.getByRole("navigation", { name: "breadcrumb" });
-    expect(
-      within(breadcrumb)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Alpha", "Features", "Login"]);
-    expect(
-      within(breadcrumb).getByText("Login").getAttribute("aria-current"),
-    ).toBe("page");
     expect(
       screen.getByRole("link", { name: "Login" }).hasAttribute("data-active"),
     ).toBe(true);
+  });
+
+  it("shows the page's controls in the header only while it is open", async () => {
+    const { user } = renderApp(featurePath(login.id), {
+      documents: [login],
+      projects: ["Alpha"],
+    });
+
+    const menu = await screen.findByRole("button", { name: "Open menu" });
+    const header = menu.closest("header");
+    expect(header?.textContent).toContain("Alpha");
+    expect(header?.contains(screen.getByText("Saved"))).toBe(true);
+
+    await user.click(screen.getByRole("link", { name: "Tasks" }));
+    await screen.findByRole("heading", { name: "Tasks" });
+    expect(screen.queryByText("Saved")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open menu" })).toBeNull();
   });
 
   it("does not save a feature that was only opened", async () => {
