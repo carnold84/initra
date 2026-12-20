@@ -24,14 +24,16 @@ pnpm dev
 
 ## Data
 
-There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects, tasks and documents in `localStorage` under `initra-store` and adds a short delay to mimic a network round trip.
+There is no backend yet. The app talks to an `Api` interface (`src/api/contracts.ts`). The only implementation, `src/api/local`, stores projects, tasks and documents in an IndexedDB database called `initra`, with one entry per record, and can add a delay to mimic a network round trip (`TIME_OUT_MS`). Only the theme setting is kept in `localStorage`.
 
 - Input is validated with the zod schemas in `src/api/contracts.ts`.
 - Missing records reject with `NotFoundError`, and invalid input rejects with `ValidationError` (`src/api/errors.ts`).
-- If stored data is unreadable, every call fails and the stored value is left untouched so it can be recovered. To start over, clear the `initra-store` key in your browser's storage.
-- Storage is re-read before every call, so tabs don't erase each other's changes. If two tabs edit the same document, the last save wins.
+- Each call runs in one transaction, so its changes are saved together or not at all, and tabs don't erase each other's changes. If two tabs edit the same document, the last save wins.
+- If a stored record is invalid, the calls that need it fail and it is left untouched so it can be recovered.
+- To start over, delete the `initra` database in your browser's storage.
+- To change the stores or indexes, raise `LOCAL_DB_VERSION` and handle older versions in `src/api/local/db.ts`.
 
-To add a real backend, implement `Api` and swap it in `src/lib/api.ts`.
+To add a real backend, implement `Api` and swap it in `src/main.tsx`.
 
 ### Documents
 

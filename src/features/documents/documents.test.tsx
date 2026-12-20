@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Api } from "@/api/contracts";
-import { LOCAL_STORE_KEY } from "@/api/local/constants";
+import type { Db } from "@/api/local/db";
 import { DOCUMENT_IDS, featureRecord, PROJECT_IDS } from "@/test/fixtures";
+import { readStored } from "@/test/read-stored";
 import { renderApp } from "@/test/render";
 
 const TASKS_PATH = `/projects/${PROJECT_IDS[0]}/tasks`;
@@ -19,8 +20,7 @@ const billing = featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[0], "Billing", {
 const findFeatures = () => screen.findByRole("list", { name: "Features" });
 const findTitle = () =>
   screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Title" });
-const storedDocuments = (storage: Storage) =>
-  JSON.parse(storage.getItem(LOCAL_STORE_KEY) ?? "null").documents;
+const storedDocuments = async (db: Db) => (await readStored(db)).documents;
 
 describe("features", () => {
   it("lists features in the sidebar and opens one", async () => {
@@ -59,18 +59,18 @@ describe("features", () => {
   });
 
   it("does not save a feature that was only opened", async () => {
-    const { storage } = renderApp(featurePath(login.id), {
+    const { db } = renderApp(featurePath(login.id), {
       documents: [login],
       projects: ["Alpha"],
     });
 
     await screen.findByText("Sign in with email");
     await new Promise((resolve) => setTimeout(resolve, 700));
-    expect(storedDocuments(storage)).toEqual([login]);
+    expect(await storedDocuments(db)).toEqual([login]);
   });
 
   it("adds an untitled feature, then names it everywhere", async () => {
-    const { storage, user } = renderApp(TASKS_PATH, { projects: ["Alpha"] });
+    const { db, user } = renderApp(TASKS_PATH, { projects: ["Alpha"] });
 
     expect(await screen.findByText("No features yet")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Add feature" }));
@@ -83,11 +83,11 @@ describe("features", () => {
     expect(screen.getByText("Saving…")).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Search" })).toBeTruthy();
     expect(screen.getByText("Saved")).toBeTruthy();
-    expect(storedDocuments(storage)).toMatchObject([{ title: "Search" }]);
+    expect(await storedDocuments(db)).toMatchObject([{ title: "Search" }]);
   });
 
   it("saves pending changes when navigating away", async () => {
-    const { router, storage, user } = renderApp(featurePath(login.id), {
+    const { router, db, user } = renderApp(featurePath(login.id), {
       documents: [login, billing],
       projects: ["Alpha"],
     });
@@ -98,7 +98,7 @@ describe("features", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(featurePath(billing.id));
     });
-    expect(storedDocuments(storage)[0].title).toBe("Login page");
+    expect((await storedDocuments(db))[0]?.title).toBe("Login page");
     await waitFor(async () => {
       expect((await findTitle()).value).toBe("Billing");
     });
@@ -112,7 +112,7 @@ describe("features", () => {
           ? Promise.reject(new Error("Storage is full."))
           : api.updateDocument(...args),
     });
-    const { router, storage, user } = renderApp(featurePath(login.id), {
+    const { router, db, user } = renderApp(featurePath(login.id), {
       documents: [login],
       overrideApi,
       projects: ["Alpha"],
@@ -129,7 +129,7 @@ describe("features", () => {
     await user.click(await screen.findByRole("button", { name: "Retry" }));
 
     expect(await screen.findByText("Saved")).toBeTruthy();
-    expect(storedDocuments(storage)[0].title).toBe("Login!");
+    expect((await storedDocuments(db))[0]?.title).toBe("Login!");
   });
 
   it("leaves without saving when the user chooses to", async () => {
@@ -151,7 +151,7 @@ describe("features", () => {
   });
 
   it("deletes the open feature and goes to tasks", async () => {
-    const { router, storage, user } = renderApp(featurePath(login.id), {
+    const { router, db, user } = renderApp(featurePath(login.id), {
       documents: [login, billing],
       projects: ["Alpha"],
     });
@@ -169,7 +169,7 @@ describe("features", () => {
     await waitFor(() => {
       expect(screen.queryByRole("link", { name: /Login/ })).toBeNull();
     });
-    expect(storedDocuments(storage)).toEqual([billing]);
+    expect(await storedDocuments(db)).toEqual([billing]);
   });
 
   it("deletes another feature from the sidebar and stays on the page", async () => {

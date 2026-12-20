@@ -1,9 +1,6 @@
 import type { DocumentContent, TaskStatus } from "@/api/contracts";
-import {
-  DOCUMENT_CONTENT_VERSION,
-  LOCAL_STORE_KEY,
-  LOCAL_USER,
-} from "@/api/local/constants";
+import { DOCUMENT_CONTENT_VERSION, LOCAL_USER } from "@/api/local/constants";
+import type { Db } from "@/api/local/db";
 
 const at = "2026-01-01T00:00:00.000Z";
 
@@ -83,24 +80,25 @@ export const DOCUMENT_IDS = [
   "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3",
 ] as const;
 
-/**
- * Writes projects, and optionally task and document records, straight into storage,
- * bypassing the API. Projects get ids from `PROJECT_IDS` in order.
- */
-export const seedProjects = (
-  storage: Storage,
-  names: string[],
-  tasks: ReturnType<typeof taskRecord>[] = [],
-  documents: ReturnType<typeof featureRecord>[] = [],
-) => {
-  storage.setItem(
-    LOCAL_STORE_KEY,
-    JSON.stringify({
-      documents,
-      projects: names.map((name, index) =>
-        projectRecord(PROJECT_IDS[index] ?? crypto.randomUUID(), name),
-      ),
-      tasks,
-    }),
-  );
+type SeedRecords = {
+  documents?: ReturnType<typeof featureRecord>[];
+  projects?: ReturnType<typeof projectRecord>[];
+  tasks?: ReturnType<typeof taskRecord>[];
 };
+
+/**
+ * Writes records straight into the database, bypassing the API. Anything that
+ * uses the same `db` afterwards sees them, even without awaiting this, since
+ * transactions run in the order they were started.
+ */
+export const seedDb = (
+  db: Db,
+  { documents = [], projects = [], tasks = [] }: SeedRecords,
+) =>
+  db.write(async (tx) => {
+    await Promise.all([
+      ...documents.map((record) => tx.objectStore("documents").put(record)),
+      ...projects.map((record) => tx.objectStore("projects").put(record)),
+      ...tasks.map((record) => tx.objectStore("tasks").put(record)),
+    ]);
+  });

@@ -7,15 +7,20 @@ import { createLocalApi } from "@/api/local";
 import { initDB } from "@/api/local/db";
 import { createQueryClient } from "@/lib/query-client";
 import { createAppRouter } from "@/lib/router";
-import { type featureRecord, seedProjects, type taskRecord } from "./fixtures";
-import { MemoryStorage } from "./memory-storage";
+import {
+  type featureRecord,
+  PROJECT_IDS,
+  projectRecord,
+  seedDb,
+  type taskRecord,
+} from "./fixtures";
 
 type RenderAppOptions = {
   /** Document records to store before the app starts. */
   documents?: ReturnType<typeof featureRecord>[];
   /** Replace or wrap parts of the real local API. */
   overrideApi?: (api: Api) => Partial<Api>;
-  /** Project names to store before the app starts. */
+  /** Project names to store before the app starts, with ids from `PROJECT_IDS`. */
   projects?: string[];
   /** Task records to store before the app starts. */
   tasks?: ReturnType<typeof taskRecord>[];
@@ -23,7 +28,7 @@ type RenderAppOptions = {
 
 /**
  * Renders the whole app at `path` with the real route tree and a real local
- * API backed by in-memory storage, with no simulated network delay.
+ * API backed by an in-memory database, with no simulated network delay.
  */
 export const renderApp = (
   path: string,
@@ -34,10 +39,16 @@ export const renderApp = (
     tasks = [],
   }: RenderAppOptions = {},
 ) => {
-  const storage = new MemoryStorage();
-  seedProjects(storage, projects, tasks, documents);
+  const db = initDB();
+  void seedDb(db, {
+    documents,
+    projects: projects.map((name, index) =>
+      projectRecord(PROJECT_IDS[index] ?? crypto.randomUUID(), name),
+    ),
+    tasks,
+  });
 
-  const localApi = createLocalApi(initDB(storage), { delayMs: 0 });
+  const localApi = createLocalApi(db, { delayMs: 0 });
   const api: Api = { ...localApi, ...overrideApi?.(localApi) };
   const queryClient = createQueryClient({ retry: false });
   const router = createAppRouter({
@@ -53,5 +64,5 @@ export const renderApp = (
     </QueryClientProvider>,
   );
 
-  return { api, queryClient, router, storage, user };
+  return { api, db, queryClient, router, user };
 };

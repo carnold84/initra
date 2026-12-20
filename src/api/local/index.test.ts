@@ -4,53 +4,30 @@ import {
   featureRecord,
   PROJECT_IDS,
   projectRecord,
+  seedDb,
   TASK_IDS,
   taskRecord,
 } from "@/test/fixtures";
-import { MemoryStorage } from "@/test/memory-storage";
+import { readStored } from "@/test/read-stored";
 import { NotFoundError, ValidationError } from "../errors";
-import { LOCAL_STORE_KEY, LOCAL_USER, TIME_OUT_MS } from "./constants";
+import { LOCAL_USER } from "./constants";
 import { initDB } from "./db";
 import { createLocalApi } from "./index";
 
 const NOW = new Date("2026-01-01T00:00:00.000Z");
 
-/** Timestamps are taken when a call completes, after the simulated delay. */
-const completedAt = (start: Date) =>
-  new Date(start.getTime() + TIME_OUT_MS).toISOString();
+/** An API whose database starts with the given records. */
+const setup = (records: Parameters<typeof seedDb>[1] = {}) => {
+  const db = initDB();
+  void seedDb(db, records);
+  const api = createLocalApi(db, { delayMs: 0 });
 
-/** Runs the simulated network delay and returns the call's outcome. */
-const settle = async <T>(promise: Promise<T>): Promise<T> => {
-  const outcome = promise.then(
-    (value) => ({ ok: true as const, value }),
-    (error: unknown) => ({ error, ok: false as const }),
-  );
-  await vi.advanceTimersByTimeAsync(TIME_OUT_MS);
-  const result = await outcome;
-
-  if (!result.ok) {
-    throw result.error;
-  }
-
-  return result.value;
-};
-
-const setup = (stored?: string) => {
-  const storage = new MemoryStorage();
-
-  if (stored !== undefined) {
-    storage.setItem(LOCAL_STORE_KEY, stored);
-  }
-
-  const api = createLocalApi(initDB(storage));
-  const readStored = () =>
-    JSON.parse(storage.getItem(LOCAL_STORE_KEY) ?? "null");
-
-  return { api, readStored, storage };
+  return { api, db, readStored: () => readStored(db) };
 };
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  // Only the clock: the database needs real timers to make progress.
+  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
 
@@ -62,18 +39,19 @@ describe("createLocalApi", () => {
   it("creates a project with trimmed input and the local owner", async () => {
     const { api, readStored } = setup();
 
-    const project = await settle(
-      api.createProject({ description: "  ", name: "  Alpha  " }),
-    );
+    const project = await api.createProject({
+      description: "  ",
+      name: "  Alpha  ",
+    });
 
     expect(project).toMatchObject({
-      createdAt: completedAt(NOW),
+      createdAt: NOW.toISOString(),
       description: null,
       name: "Alpha",
       owner: LOCAL_USER,
-      updatedAt: completedAt(NOW),
+      updatedAt: NOW.toISOString(),
     });
-    expect(readStored().projects).toEqual([
+    expect((await readStored()).projects).toEqual([
       {
         created_at: project.createdAt,
         description: null,
@@ -88,20 +66,21 @@ describe("createLocalApi", () => {
   it("rejects a blank name without saving anything", async () => {
     const { api, readStored } = setup();
 
-    const result = expect(settle(api.createProject({ name: "   " }))).rejects;
+    const result = expect(api.createProject({ name: "   " })).rejects;
 
     await result.toBeInstanceOf(ValidationError);
     await result.toThrow("Name is required.");
-    expect(readStored().projects).toEqual([]);
+    expect((await readStored()).projects).toEqual([]);
   });
 
   it("lists projects as a copy that later writes do not change", async () => {
     const { api } = setup();
-    await settle(api.createProject({ name: "Alpha" }));
+    await api.createProject({ name: "Alpha" });
 
-    const before = await settle(api.getProjects());
-    await settle(api.createProject({ name: "Beta" }));
-    const after = await settle(api.getProjects());
+    const before = await api.getProjects();
+    vi.setSystemTime(new Date("2026-01-02T00:00:00.000Z"));
+    await api.createProject({ name: "Beta" });
+    const after = await api.getProjects();
 
     expect(before.map((p) => p.name)).toEqual(["Alpha"]);
     expect(after.map((p) => p.name)).toEqual(["Alpha", "Beta"]);
@@ -110,51 +89,46 @@ describe("createLocalApi", () => {
 
   it("gets a single project by id", async () => {
     const { api } = setup();
-    const created = await settle(api.createProject({ name: "Alpha" }));
+    const created = await api.createProject({ name: "Alpha" });
 
-    await expect(settle(api.getProject(created.id))).resolves.toEqual(created);
+    await expect(api.getProject(created.id)).resolves.toEqual(created);
   });
 
   it("updates only the fields provided", async () => {
     const { api } = setup();
-    const created = await settle(
-      api.createProject({ description: "First", name: "Alpha" }),
-    );
+    const created = await api.createProject({
+      description: "First",
+      name: "Alpha",
+    });
     const later = new Date("2026-01-02T00:00:00.000Z");
     vi.setSystemTime(later);
 
-    const renamed = await settle(
-      api.updateProject(created.id, { name: "Beta" }),
-    );
-    const cleared = await settle(
-      api.updateProject(created.id, { description: null }),
-    );
+    const renamed = await api.updateProject(created.id, { name: "Beta" });
+    const cleared = await api.updateProject(created.id, { description: null });
 
     expect(renamed).toMatchObject({
       description: "First",
       name: "Beta",
-      updatedAt: completedAt(later),
+      updatedAt: later.toISOString(),
     });
     expect(cleared).toMatchObject({ description: null, name: "Beta" });
   });
 
   it("rejects an update that blanks the name", async () => {
     const { api } = setup();
-    const created = await settle(api.createProject({ name: "Alpha" }));
+    const created = await api.createProject({ name: "Alpha" });
 
     await expect(
-      settle(api.updateProject(created.id, { name: " " })),
+      api.updateProject(created.id, { name: " " }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("deletes a project", async () => {
     const { api, readStored } = setup();
-    const created = await settle(api.createProject({ name: "Alpha" }));
+    const created = await api.createProject({ name: "Alpha" });
 
-    await expect(settle(api.deleteProject(created.id))).resolves.toEqual(
-      created,
-    );
-    expect(readStored().projects).toEqual([]);
+    await expect(api.deleteProject(created.id)).resolves.toEqual(created);
+    expect((await readStored()).projects).toEqual([]);
   });
 
   it.each([
@@ -219,42 +193,16 @@ describe("createLocalApi", () => {
   ])("%s rejects with NotFoundError for an unknown id", async (_name, call) => {
     const { api } = setup();
 
-    await expect(settle<unknown>(call(api))).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(call(api)).rejects.toBeInstanceOf(NotFoundError);
   });
-
-  it.each([
-    ["unparseable JSON", "{"],
-    ["data of the wrong shape", JSON.stringify({ projects: [{ id: 1 }] })],
-    [
-      "a task of the wrong shape",
-      JSON.stringify({ projects: [], tasks: [{ id: 1 }] }),
-    ],
-  ])(
-    "fails every call and keeps storage untouched for %s",
-    async (_label, stored) => {
-      const { api, storage } = setup(stored);
-
-      await expect(settle(api.getProjects())).rejects.toThrow(
-        /Stored project data/,
-      );
-      await expect(
-        settle(api.createProject({ name: "Alpha" })),
-      ).rejects.toThrow(/Stored project data/);
-      expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
-    },
-  );
 
   it("loads existing snake_case records as camelCase projects", async () => {
     const record = projectRecord(PROJECT_IDS[0], "Alpha");
-    const { api } = setup(
-      JSON.stringify({
-        projects: [{ ...record, description: undefined }],
-      }),
-    );
+    const { api } = setup({
+      projects: [{ ...record, description: null }],
+    });
 
-    await expect(settle(api.getProjects())).resolves.toEqual([
+    await expect(api.getProjects()).resolves.toEqual([
       {
         createdAt: record.created_at,
         description: null,
@@ -266,62 +214,122 @@ describe("createLocalApi", () => {
     ]);
   });
 
-  it("initialises empty storage", () => {
+  it("starts empty", async () => {
     const { readStored } = setup();
 
-    expect(readStored()).toEqual({ documents: [], projects: [], tasks: [] });
-  });
-
-  it("loads data saved before tasks existed", async () => {
-    const stored = JSON.stringify({
-      projects: [projectRecord(PROJECT_IDS[0], "Alpha")],
+    expect(await readStored()).toEqual({
+      documents: [],
+      projects: [],
+      tasks: [],
     });
-    const { api, storage } = setup(stored);
-
-    await expect(settle(api.getTasks(PROJECT_IDS[0]))).resolves.toEqual([]);
-    expect(storage.getItem(LOCAL_STORE_KEY)).toBe(stored);
   });
 });
 
 describe("createLocalApi with storage shared between tabs", () => {
   it("keeps changes another tab made after this one opened", async () => {
-    const { api: first, readStored, storage } = setup();
-    const second = createLocalApi(initDB(storage));
+    const { api: first, readStored } = setup();
+    const second = createLocalApi(initDB());
 
-    await settle(first.createProject({ name: "Alpha" }));
-    await settle(second.createProject({ name: "Beta" }));
+    await first.createProject({ name: "Alpha" });
+    vi.setSystemTime(new Date("2026-01-02T00:00:00.000Z"));
+    await second.createProject({ name: "Beta" });
 
     const names = (projects: { name: string }[]) => projects.map((p) => p.name);
-    expect(names(readStored().projects)).toEqual(["Alpha", "Beta"]);
-    expect(names(await settle(first.getProjects()))).toEqual(["Alpha", "Beta"]);
+    expect((await readStored()).projects).toHaveLength(2);
+    expect(names(await first.getProjects())).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("keeps both of two tabs' changes made at the same time", async () => {
+    const { api: first } = setup();
+    const second = createLocalApi(initDB(), { delayMs: 0 });
+    const project = await first.createProject({ name: "Alpha" });
+
+    const tasks = await Promise.all([
+      first.createTask(project.id, { title: "A" }),
+      second.createTask(project.id, { title: "B" }),
+    ]);
+
+    expect(tasks.map((t) => t.position).sort()).toEqual([0, 1]);
+    await expect(first.getTasks(project.id)).resolves.toHaveLength(2);
   });
 
   it("does not show a change that could not be stored", async () => {
-    const { api, storage } = setup();
-    const setItem = vi.spyOn(storage, "setItem").mockImplementation(() => {
-      throw new Error("Storage is full.");
-    });
+    const { api } = setup();
+    const add = vi
+      .spyOn(IDBObjectStore.prototype, "add")
+      .mockImplementation(() => {
+        throw new Error("Storage is full.");
+      });
 
-    await expect(settle(api.createProject({ name: "Alpha" }))).rejects.toThrow(
+    await expect(api.createProject({ name: "Alpha" })).rejects.toThrow(
       "Storage is full.",
     );
-    setItem.mockRestore();
+    add.mockRestore();
 
-    await expect(settle(api.getProjects())).resolves.toEqual([]);
+    await expect(api.getProjects()).resolves.toEqual([]);
+  });
+
+  it("undoes all of a change when part of it fails", async () => {
+    const { api, readStored } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { position: 1 }),
+    ]);
+    const before = await readStored();
+    const original = IDBObjectStore.prototype.delete;
+    const remove = vi
+      .spyOn(IDBObjectStore.prototype, "delete")
+      .mockImplementation(function (this: IDBObjectStore, key) {
+        const request = original.call(this, key);
+
+        if (key === TASK_IDS[1]) {
+          this.transaction.abort();
+        }
+
+        return request;
+      });
+
+    await expect(api.deleteProject(PROJECT_IDS[0])).rejects.toThrow();
+    remove.mockRestore();
+
+    expect(await readStored()).toEqual(before);
+  });
+});
+
+describe("createLocalApi with an invalid stored record", () => {
+  it("fails only the calls that need it, and leaves it as it was", async () => {
+    const { api, db } = setupBoard([
+      taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      taskRecord(TASK_IDS[1], PROJECT_IDS[1], "B"),
+    ]);
+    const invalid = {
+      ...taskRecord(TASK_IDS[0], PROJECT_IDS[0], "A"),
+      position: "first",
+    };
+    const connection = await db.open();
+    // @ts-expect-error: deliberately invalid record
+    await connection.put("tasks", invalid);
+
+    await expect(api.getTasks(PROJECT_IDS[0])).rejects.toThrow(
+      /Stored project data/,
+    );
+    await expect(api.updateTask(TASK_IDS[0], { title: "New" })).rejects.toThrow(
+      /Stored project data/,
+    );
+    await expect(api.getTasks(PROJECT_IDS[1])).resolves.toHaveLength(1);
+    await expect(api.getProjects()).resolves.toHaveLength(2);
+    expect(await connection.get("tasks", TASK_IDS[0])).toEqual(invalid);
   });
 });
 
 /** Storage with projects Alpha and Beta and the given task records. */
 const setupBoard = (tasks: ReturnType<typeof taskRecord>[] = []) =>
-  setup(
-    JSON.stringify({
-      projects: [
-        projectRecord(PROJECT_IDS[0], "Alpha"),
-        projectRecord(PROJECT_IDS[1], "Beta"),
-      ],
-      tasks,
-    }),
-  );
+  setup({
+    projects: [
+      projectRecord(PROJECT_IDS[0], "Alpha"),
+      projectRecord(PROJECT_IDS[1], "Beta"),
+    ],
+    tasks,
+  });
 
 const ids = (tasks: { id: string }[]) => tasks.map((t) => t.id);
 
@@ -329,12 +337,13 @@ describe("createLocalApi tasks", () => {
   it("creates a task with trimmed input and defaults", async () => {
     const { api, readStored } = setupBoard();
 
-    const task = await settle(
-      api.createTask(PROJECT_IDS[0], { description: " ", title: "  Write " }),
-    );
+    const task = await api.createTask(PROJECT_IDS[0], {
+      description: " ",
+      title: "  Write ",
+    });
 
     expect(task).toEqual({
-      createdAt: completedAt(NOW),
+      createdAt: NOW.toISOString(),
       description: null,
       documentId: null,
       id: task.id,
@@ -343,9 +352,9 @@ describe("createLocalApi tasks", () => {
       projectId: PROJECT_IDS[0],
       status: "todo",
       title: "Write",
-      updatedAt: completedAt(NOW),
+      updatedAt: NOW.toISOString(),
     });
-    expect(readStored().tasks).toEqual([
+    expect((await readStored()).tasks).toEqual([
       {
         created_at: task.createdAt,
         description: null,
@@ -371,14 +380,12 @@ describe("createLocalApi tasks", () => {
       }),
     ]);
 
-    const todo = await settle(api.createTask(PROJECT_IDS[0], { title: "D" }));
-    const doing = await settle(
-      api.createTask(PROJECT_IDS[0], {
-        priority: "high",
-        status: "in_progress",
-        title: "E",
-      }),
-    );
+    const todo = await api.createTask(PROJECT_IDS[0], { title: "D" });
+    const doing = await api.createTask(PROJECT_IDS[0], {
+      priority: "high",
+      status: "in_progress",
+      title: "E",
+    });
 
     expect(todo.position).toBe(4);
     expect(doing).toMatchObject({
@@ -397,14 +404,14 @@ describe("createLocalApi tasks", () => {
 
     const result = expect(
       // @ts-expect-error: deliberately invalid input
-      settle(api.createTask(PROJECT_IDS[0], input)),
+      api.createTask(PROJECT_IDS[0], input),
     ).rejects;
 
     await result.toBeInstanceOf(ValidationError);
     if (message) {
       await result.toThrow(message);
     }
-    expect(readStored().tasks).toEqual([]);
+    expect((await readStored()).tasks).toEqual([]);
   });
 
   it("lists only the project's tasks, by status then position", async () => {
@@ -418,7 +425,7 @@ describe("createLocalApi tasks", () => {
       }),
     ]);
 
-    const tasks = await settle(api.getTasks(PROJECT_IDS[0]));
+    const tasks = await api.getTasks(PROJECT_IDS[0]);
 
     expect(tasks.map((t) => t.title)).toEqual([
       "First",
@@ -438,18 +445,17 @@ describe("createLocalApi tasks", () => {
     const later = new Date("2026-01-02T00:00:00.000Z");
     vi.setSystemTime(later);
 
-    const renamed = await settle(
-      api.updateTask(TASK_IDS[0], { title: "Rewrite" }),
-    );
-    const cleared = await settle(
-      api.updateTask(TASK_IDS[0], { description: "", priority: null }),
-    );
+    const renamed = await api.updateTask(TASK_IDS[0], { title: "Rewrite" });
+    const cleared = await api.updateTask(TASK_IDS[0], {
+      description: "",
+      priority: null,
+    });
 
     expect(renamed).toMatchObject({
       description: "Notes",
       priority: "low",
       title: "Rewrite",
-      updatedAt: completedAt(later),
+      updatedAt: later.toISOString(),
     });
     expect(cleared).toMatchObject({
       description: null,
@@ -464,7 +470,7 @@ describe("createLocalApi tasks", () => {
     ]);
 
     await expect(
-      settle(api.updateTask(TASK_IDS[0], { title: " " })),
+      api.updateTask(TASK_IDS[0], { title: " " }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -475,18 +481,20 @@ describe("createLocalApi tasks", () => {
       taskRecord(TASK_IDS[2], PROJECT_IDS[0], "C", { position: 9 }),
     ]);
 
-    const up = await settle(
-      api.moveTask(TASK_IDS[2], { beforeTaskId: TASK_IDS[0], status: "todo" }),
-    );
+    const up = await api.moveTask(TASK_IDS[2], {
+      beforeTaskId: TASK_IDS[0],
+      status: "todo",
+    });
     expect(ids(up)).toEqual([TASK_IDS[2], TASK_IDS[0], TASK_IDS[1]]);
     expect(up.map((t) => t.position)).toEqual([0, 1, 2]);
 
-    const down = await settle(
-      api.moveTask(TASK_IDS[2], { beforeTaskId: TASK_IDS[1], status: "todo" }),
-    );
+    const down = await api.moveTask(TASK_IDS[2], {
+      beforeTaskId: TASK_IDS[1],
+      status: "todo",
+    });
     expect(ids(down)).toEqual([TASK_IDS[0], TASK_IDS[2], TASK_IDS[1]]);
-    await expect(settle(api.getTasks(PROJECT_IDS[0]))).resolves.toEqual(down);
-    expect(readStored().tasks).toHaveLength(3);
+    await expect(api.getTasks(PROJECT_IDS[0])).resolves.toEqual(down);
+    expect((await readStored()).tasks).toHaveLength(3);
   });
 
   it("moves a task to the end of another column, touching only that task's date", async () => {
@@ -496,13 +504,13 @@ describe("createLocalApi tasks", () => {
       taskRecord(TASK_IDS[2], PROJECT_IDS[1], "Other", { status: "done" }),
     ]);
 
-    const tasks = await settle(api.moveTask(TASK_IDS[0], { status: "done" }));
+    const tasks = await api.moveTask(TASK_IDS[0], { status: "done" });
 
     expect(tasks.map((t) => [t.title, t.status, t.position])).toEqual([
       ["B", "done", 0],
       ["A", "done", 1],
     ]);
-    expect(tasks[1]?.updatedAt).toBe(completedAt(NOW));
+    expect(tasks[1]?.updatedAt).toBe(NOW.toISOString());
     expect(tasks[0]?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
   });
 
@@ -513,12 +521,10 @@ describe("createLocalApi tasks", () => {
     ]);
 
     await expect(
-      settle(
-        api.moveTask(TASK_IDS[0], {
-          beforeTaskId: TASK_IDS[1],
-          status: "todo",
-        }),
-      ),
+      api.moveTask(TASK_IDS[0], {
+        beforeTaskId: TASK_IDS[1],
+        status: "todo",
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -528,11 +534,11 @@ describe("createLocalApi tasks", () => {
       taskRecord(TASK_IDS[1], PROJECT_IDS[0], "B", { position: 1 }),
     ]);
 
-    await expect(settle(api.deleteTask(TASK_IDS[0]))).resolves.toMatchObject({
+    await expect(api.deleteTask(TASK_IDS[0])).resolves.toMatchObject({
       id: TASK_IDS[0],
       title: "A",
     });
-    expect(ids(readStored().tasks)).toEqual([TASK_IDS[1]]);
+    expect(ids((await readStored()).tasks)).toEqual([TASK_IDS[1]]);
   });
 
   it("deletes a project's tasks with the project and keeps the rest", async () => {
@@ -541,24 +547,22 @@ describe("createLocalApi tasks", () => {
       taskRecord(TASK_IDS[1], PROJECT_IDS[1], "B"),
     ]);
 
-    await settle(api.deleteProject(PROJECT_IDS[0]));
+    await api.deleteProject(PROJECT_IDS[0]);
 
-    expect(ids(readStored().tasks)).toEqual([TASK_IDS[1]]);
+    expect(ids((await readStored()).tasks)).toEqual([TASK_IDS[1]]);
   });
 });
 
 /** Storage with projects Alpha and Beta and the given document records. */
 const setupDocuments = (documents: ReturnType<typeof featureRecord>[] = []) =>
-  setup(
-    JSON.stringify({
-      documents,
-      projects: [
-        projectRecord(PROJECT_IDS[0], "Alpha"),
-        projectRecord(PROJECT_IDS[1], "Beta"),
-      ],
-      tasks: [],
-    }),
-  );
+  setup({
+    documents,
+    projects: [
+      projectRecord(PROJECT_IDS[0], "Alpha"),
+      projectRecord(PROJECT_IDS[1], "Beta"),
+    ],
+    tasks: [],
+  });
 
 const CONTENT = [
   {
@@ -577,21 +581,23 @@ describe("createLocalApi documents", () => {
       featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "B", { position: 9 }),
     ]);
 
-    const document = await settle(
-      api.createDocument(PROJECT_IDS[0], { type: "feature" }),
-    );
+    const document = await api.createDocument(PROJECT_IDS[0], {
+      type: "feature",
+    });
 
     expect(document).toEqual({
       content: [],
-      createdAt: completedAt(NOW),
+      createdAt: NOW.toISOString(),
       id: document.id,
       position: 5,
       projectId: PROJECT_IDS[0],
       title: "",
       type: "feature",
-      updatedAt: completedAt(NOW),
+      updatedAt: NOW.toISOString(),
     });
-    expect(readStored().documents[2]).toEqual({
+    expect(
+      (await readStored()).documents.find((d) => d.id === document.id),
+    ).toEqual({
       content: [],
       content_version: 1,
       created_at: document.createdAt,
@@ -611,7 +617,7 @@ describe("createLocalApi documents", () => {
       featureRecord(DOCUMENT_IDS[2], PROJECT_IDS[0], "First", { position: 0 }),
     ]);
 
-    const documents = await settle(api.getDocuments(PROJECT_IDS[0]));
+    const documents = await api.getDocuments(PROJECT_IDS[0]);
 
     expect(documents.map((d) => d.title)).toEqual(["First", "Second"]);
     expect(documents[0]).not.toHaveProperty("content");
@@ -622,12 +628,13 @@ describe("createLocalApi documents", () => {
       featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
     ]);
 
-    await settle(api.updateDocument(DOCUMENT_IDS[0], { content: CONTENT }));
-    await settle(api.updateDocument(DOCUMENT_IDS[0], { title: "  " }));
+    await api.updateDocument(DOCUMENT_IDS[0], { content: CONTENT });
+    await api.updateDocument(DOCUMENT_IDS[0], { title: "  " });
 
-    await expect(
-      settle(api.getDocument(DOCUMENT_IDS[0])),
-    ).resolves.toMatchObject({ content: CONTENT, title: "" });
+    await expect(api.getDocument(DOCUMENT_IDS[0])).resolves.toMatchObject({
+      content: CONTENT,
+      title: "",
+    });
   });
 
   it("rejects content that is not a list of blocks", async () => {
@@ -636,10 +643,8 @@ describe("createLocalApi documents", () => {
     ]);
 
     await expect(
-      settle(
-        // @ts-expect-error: deliberately invalid input
-        api.updateDocument(DOCUMENT_IDS[0], { content: [{ text: "Hi" }] }),
-      ),
+      // @ts-expect-error: deliberately invalid input
+      api.updateDocument(DOCUMENT_IDS[0], { content: [{ text: "Hi" }] }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -649,9 +654,9 @@ describe("createLocalApi documents", () => {
       featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[0], "B", { position: 1 }),
     ]);
 
-    await settle(api.deleteDocument(DOCUMENT_IDS[0]));
+    await api.deleteDocument(DOCUMENT_IDS[0]);
 
-    expect(ids(readStored().documents)).toEqual([DOCUMENT_IDS[1]]);
+    expect(ids((await readStored()).documents)).toEqual([DOCUMENT_IDS[1]]);
   });
 
   it("deletes a project's documents with the project and keeps the rest", async () => {
@@ -660,38 +665,36 @@ describe("createLocalApi documents", () => {
       featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "B"),
     ]);
 
-    await settle(api.deleteProject(PROJECT_IDS[0]));
+    await api.deleteProject(PROJECT_IDS[0]);
 
-    expect(ids(readStored().documents)).toEqual([DOCUMENT_IDS[1]]);
+    expect(ids((await readStored()).documents)).toEqual([DOCUMENT_IDS[1]]);
   });
 });
 
 describe("createLocalApi task assignment", () => {
   const setupAssigned = () =>
-    setup(
-      JSON.stringify({
-        documents: [
-          featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
-          featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "Elsewhere"),
-        ],
-        projects: [
-          projectRecord(PROJECT_IDS[0], "Alpha"),
-          projectRecord(PROJECT_IDS[1], "Beta"),
-        ],
-        tasks: [
-          taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Assigned", {
-            document_id: DOCUMENT_IDS[0],
-          }),
-          // Saved before tasks could be assigned: no `document_id` key.
-          taskRecord(TASK_IDS[1], PROJECT_IDS[0], "Old", { position: 1 }),
-        ],
-      }),
-    );
+    setup({
+      documents: [
+        featureRecord(DOCUMENT_IDS[0], PROJECT_IDS[0], "Login"),
+        featureRecord(DOCUMENT_IDS[1], PROJECT_IDS[1], "Elsewhere"),
+      ],
+      projects: [
+        projectRecord(PROJECT_IDS[0], "Alpha"),
+        projectRecord(PROJECT_IDS[1], "Beta"),
+      ],
+      tasks: [
+        taskRecord(TASK_IDS[0], PROJECT_IDS[0], "Assigned", {
+          document_id: DOCUMENT_IDS[0],
+        }),
+        // Saved before tasks could be assigned: no `document_id` key.
+        taskRecord(TASK_IDS[1], PROJECT_IDS[0], "Old", { position: 1 }),
+      ],
+    });
 
   it("loads tasks saved before they could be assigned", async () => {
     const { api } = setupAssigned();
 
-    const tasks = await settle(api.getTasks(PROJECT_IDS[0]));
+    const tasks = await api.getTasks(PROJECT_IDS[0]);
 
     expect(tasks.map((t) => t.documentId)).toEqual([DOCUMENT_IDS[0], null]);
   });
@@ -699,21 +702,21 @@ describe("createLocalApi task assignment", () => {
   it("creates a task assigned to a document", async () => {
     const { api, readStored } = setupAssigned();
 
-    const task = await settle(
-      api.createTask(PROJECT_IDS[0], {
-        documentId: DOCUMENT_IDS[0],
-        title: "New",
-      }),
-    );
+    const task = await api.createTask(PROJECT_IDS[0], {
+      documentId: DOCUMENT_IDS[0],
+      title: "New",
+    });
 
     expect(task.documentId).toBe(DOCUMENT_IDS[0]);
-    expect(readStored().tasks[2].document_id).toBe(DOCUMENT_IDS[0]);
+    expect(
+      (await readStored()).tasks.find((t) => t.id === task.id)?.document_id,
+    ).toBe(DOCUMENT_IDS[0]);
   });
 
   it("assigns, keeps and clears a task's document", async () => {
     const { api } = setupAssigned();
     const update = async (input: Parameters<typeof api.updateTask>[1]) =>
-      (await settle(api.updateTask(TASK_IDS[1], input))).documentId;
+      (await api.updateTask(TASK_IDS[1], input)).documentId;
 
     expect(await update({ documentId: DOCUMENT_IDS[0] })).toBe(DOCUMENT_IDS[0]);
     expect(await update({ title: "Renamed" })).toBe(DOCUMENT_IDS[0]);
@@ -725,29 +728,29 @@ describe("createLocalApi task assignment", () => {
     ["another project's document", DOCUMENT_IDS[1], ValidationError],
   ])("rejects %s without saving", async (_label, documentId, error) => {
     const { api, readStored } = setupAssigned();
-    const before = readStored();
+    const before = await readStored();
 
     await expect(
-      settle(api.createTask(PROJECT_IDS[0], { documentId, title: "New" })),
+      api.createTask(PROJECT_IDS[0], { documentId, title: "New" }),
     ).rejects.toBeInstanceOf(error);
     await expect(
-      settle(api.updateTask(TASK_IDS[0], { documentId })),
+      api.updateTask(TASK_IDS[0], { documentId }),
     ).rejects.toBeInstanceOf(error);
-    expect(readStored()).toEqual(before);
+    expect(await readStored()).toEqual(before);
   });
 
   it("keeps a deleted document's tasks, unassigned", async () => {
     const { api, readStored } = setupAssigned();
-    const [assigned, old] = readStored().tasks;
+    const [assigned, old] = (await readStored()).tasks;
     vi.setSystemTime(new Date("2026-02-01T00:00:00.000Z"));
 
-    await settle(api.deleteDocument(DOCUMENT_IDS[0]));
+    await api.deleteDocument(DOCUMENT_IDS[0]);
 
-    expect(readStored().tasks).toEqual([
+    expect((await readStored()).tasks).toEqual([
       {
         ...assigned,
         document_id: null,
-        updated_at: completedAt(new Date("2026-02-01T00:00:00.000Z")),
+        updated_at: "2026-02-01T00:00:00.000Z",
       },
       old,
     ]);

@@ -7,27 +7,50 @@ import {
 import { NotFoundError, ValidationError } from "../errors";
 import { moveInOrder, sortTasks } from "../task-order";
 import { type LocalApiContext, parse } from "./context";
-import type { Db } from "./db";
+import type { ReadTx } from "./db";
 import { findDocumentRecord } from "./documents";
 import { findProjectRecord } from "./projects";
-import { type TaskRecord, toTask } from "./records";
+import {
+  parseRecord,
+  type TaskRecord,
+  taskRecordSchema,
+  toTask,
+} from "./records";
 
-const findTaskRecord = (db: Db, taskId: string): TaskRecord => {
-  const record = db.data.tasks.find((t) => t.id === taskId);
+const findTaskRecord = async (
+  tx: ReadTx,
+  taskId: string,
+): Promise<TaskRecord> => {
+  const record = await tx.objectStore("tasks").get(taskId);
 
   if (!record) {
     throw new NotFoundError("Task not found.");
   }
 
-  return record;
+  return parseRecord(taskRecordSchema, record);
 };
 
-const projectTasks = (db: Db, projectId: string) =>
-  db.data.tasks.filter((t) => t.project_id === projectId);
+const projectTasks = async (
+  tx: ReadTx,
+  projectId: string,
+): Promise<TaskRecord[]> => {
+  const records = await tx
+    .objectStore("tasks")
+    .index("by_project")
+    .getAll(projectId);
+
+  return records.map((record) => parseRecord(taskRecordSchema, record));
+};
 
 /** Throws unless tasks of the project can be assigned to the document. */
-const checkAssignable = (db: Db, projectId: string, documentId: string) => {
-  if (findDocumentRecord(db, documentId).project_id !== projectId) {
+const checkAssignable = async (
+  tx: ReadTx,
+  projectId: string,
+  documentId: string,
+) => {
+  const document = await findDocumentRecord(tx, documentId);
+
+  if (document.project_id !== projectId) {
     throw new ValidationError(
       "Tasks can only be assigned to documents in the same project.",
     );
@@ -40,22 +63,22 @@ type TaskMethods = Pick<
 >;
 
 export const createTaskMethods = ({
-  db,
-  respond,
+  read,
+  write,
 }: LocalApiContext): TaskMethods => ({
   createTask: (projectId, input) =>
-    respond(() => {
-      findProjectRecord(db, projectId);
+    write(async (tx) => {
+      await findProjectRecord(tx, projectId);
       const { description, documentId, priority, status, title } = parse(
         createTaskInputSchema,
         input,
       );
 
       if (documentId) {
-        checkAssignable(db, projectId, documentId);
+        await checkAssignable(tx, projectId, documentId);
       }
 
-      const column = projectTasks(db, projectId).filter(
+      const column = (await projectTasks(tx, projectId)).filter(
         (t) => t.status === status,
       );
       const now = new Date().toISOString();
@@ -72,48 +95,51 @@ export const createTaskMethods = ({
         updated_at: now,
       };
 
-      db.data.tasks = [...db.data.tasks, record];
-      db.update();
+      await tx.objectStore("tasks").add(record);
 
       return toTask(record);
     }),
   deleteTask: (taskId) =>
-    respond(() => {
-      const record = findTaskRecord(db, taskId);
+    write(async (tx) => {
+      const record = await findTaskRecord(tx, taskId);
 
-      db.data.tasks = db.data.tasks.filter((t) => t.id !== taskId);
-      db.update();
+      await tx.objectStore("tasks").delete(taskId);
 
       return toTask(record);
     }),
   getTasks: (projectId) =>
-    respond(() => {
-      findProjectRecord(db, projectId);
+    read(async (tx) => {
+      await findProjectRecord(tx, projectId);
 
-      return sortTasks(projectTasks(db, projectId)).map(toTask);
+      return sortTasks(await projectTasks(tx, projectId)).map(toTask);
     }),
   moveTask: (taskId, input) =>
-    respond(() => {
-      const { project_id: projectId } = findTaskRecord(db, taskId);
+    write(async (tx) => {
+      const { project_id: projectId } = await findTaskRecord(tx, taskId);
       const move = parse(moveTaskInputSchema, input);
       const now = new Date().toISOString();
-      const moved = moveInOrder(projectTasks(db, projectId), taskId, move).map(
-        (t) => (t.id === taskId ? { ...t, updated_at: now } : t),
+      const tasks = await projectTasks(tx, projectId);
+      const moved = moveInOrder(tasks, taskId, move).map((t) =>
+        t.id === taskId ? { ...t, updated_at: now } : t,
       );
-      const byId = new Map(moved.map((t) => [t.id, t]));
+      // `moveInOrder` returns the tasks it did not change as they were.
+      const unchanged = new Set(tasks);
 
-      db.data.tasks = db.data.tasks.map((t) => byId.get(t.id) ?? t);
-      db.update();
+      await Promise.all(
+        moved
+          .filter((t) => !unchanged.has(t))
+          .map((t) => tx.objectStore("tasks").put(t)),
+      );
 
       return moved.map(toTask);
     }),
   updateTask: (taskId, input) =>
-    respond(() => {
-      const record = findTaskRecord(db, taskId);
+    write(async (tx) => {
+      const record = await findTaskRecord(tx, taskId);
       const changes = parse(updateTaskInputSchema, input);
 
       if (changes.documentId) {
-        checkAssignable(db, record.project_id, changes.documentId);
+        await checkAssignable(tx, record.project_id, changes.documentId);
       }
 
       const updatedRecord: TaskRecord = {
@@ -132,10 +158,7 @@ export const createTaskMethods = ({
         updated_at: new Date().toISOString(),
       };
 
-      db.data.tasks = db.data.tasks.map((t) =>
-        t.id === taskId ? updatedRecord : t,
-      );
-      db.update();
+      await tx.objectStore("tasks").put(updatedRecord);
 
       return toTask(updatedRecord);
     }),

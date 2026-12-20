@@ -1,4 +1,6 @@
+import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeAll } from "vitest";
 
 beforeAll(() => {
@@ -15,4 +17,6 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  // Start the next test without any databases.
+  globalThis.indexedDB = new IDBFactory();
 });

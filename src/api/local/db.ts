@@ -1,86 +1,128 @@
-import { z } from "zod";
-import { LOCAL_STORE_KEY } from "./constants";
 import {
-  type DocumentRecord,
-  documentRecordSchema,
-  type ProjectRecord,
-  projectRecordSchema,
-  type TaskRecord,
-  taskRecordSchema,
-} from "./records";
+  type DBSchema,
+  type IDBPDatabase,
+  type IDBPTransaction,
+  openDB,
+} from "idb";
+import { LOCAL_DB_NAME, LOCAL_DB_VERSION } from "./constants";
+import type { DocumentRecord, ProjectRecord, TaskRecord } from "./records";
 
-const dataSchema = z.object({
-  // Data saved before documents existed has no `documents` key.
-  documents: z.array(documentRecordSchema).default([]),
-  projects: z.array(projectRecordSchema),
-  // Data saved before tasks existed has no `tasks` key, and must still load.
-  tasks: z.array(taskRecordSchema).default([]),
-});
+interface LocalSchema extends DBSchema {
+  documents: {
+    indexes: { by_project: string };
+    key: string;
+    value: DocumentRecord;
+  };
+  projects: {
+    key: string;
+    value: ProjectRecord;
+  };
+  tasks: {
+    // Tasks without a document are left out of `by_document`.
+    indexes: { by_document: string; by_project: string };
+    key: string;
+    value: TaskRecord;
+  };
+}
 
-type Data = {
-  documents: DocumentRecord[];
-  projects: ProjectRecord[];
-  tasks: TaskRecord[];
-};
+const STORE_NAMES = ["documents", "projects", "tasks"] as const;
+
+type Connection = IDBPDatabase<LocalSchema>;
+type Tx<Mode extends IDBTransactionMode> = IDBPTransaction<
+  LocalSchema,
+  typeof STORE_NAMES,
+  Mode
+>;
+
+export type WriteTx = Tx<"readwrite">;
+/** A transaction that can at least read. */
+export type ReadTx = Tx<"readonly"> | WriteTx;
 
 export type Db = {
-  data: Data;
-  /** Set when the stored data could not be read; all API calls then fail. */
-  error: Error | null;
+  /** Connects to the database, creating it first if needed. */
+  open: () => Promise<Connection>;
+  /** Runs `fn` in a transaction that can only read. */
+  read: <T>(fn: (tx: Tx<"readonly">) => Promise<T>) => Promise<T>;
   /**
-   * Re-reads `data` and `error` from storage. Other tabs write to the same
-   * key, so call this before each operation: `update` saves everything, and
-   * would otherwise erase what they changed.
+   * Runs `fn` in a transaction that can write, and resolves once its changes
+   * are saved. If anything fails, none of them are. Write transactions run one
+   * at a time, across tabs too, so nothing changes between reading and saving.
+   *
+   * In `fn`, await only the transaction's own requests: the browser commits
+   * it as soon as it is left idle.
    */
-  refresh: () => void;
-  /** Saves all of `data` to storage. */
-  update: () => void;
+  write: <T>(fn: (tx: WriteTx) => Promise<T>) => Promise<T>;
 };
 
-const emptyData = (): Data => ({ documents: [], projects: [], tasks: [] });
+const ignore = () => {};
 
-const readData = (storage: Storage): { data: Data; error: Error | null } => {
-  const json = storage.getItem(LOCAL_STORE_KEY);
+/** Opens the database, creating it on first use. */
+const openConnection = (onClose: () => void): Promise<Connection> =>
+  openDB<LocalSchema>(LOCAL_DB_NAME, LOCAL_DB_VERSION, {
+    blocking: (_currentVersion, _blockedVersion, event) => {
+      // Another tab runs a newer version of the app and needs to upgrade.
+      (event.target as IDBDatabase).close();
+      onClose();
+    },
+    terminated: onClose,
+    upgrade: (connection) => {
+      connection.createObjectStore("projects", { keyPath: "id" });
+      const documents = connection.createObjectStore("documents", {
+        keyPath: "id",
+      });
+      const tasks = connection.createObjectStore("tasks", { keyPath: "id" });
+      documents.createIndex("by_project", "project_id");
+      tasks.createIndex("by_project", "project_id");
+      tasks.createIndex("by_document", "document_id");
+    },
+  });
 
-  if (json === null) {
-    const data: Data = emptyData();
-    storage.setItem(LOCAL_STORE_KEY, JSON.stringify(data));
-    return { data, error: null };
-  }
+const runTransaction = async <Mode extends "readonly" | "readwrite", T>(
+  connection: Connection,
+  mode: Mode,
+  fn: (tx: Tx<Mode>) => Promise<T>,
+): Promise<T> => {
+  const tx = connection.transaction(STORE_NAMES, mode);
+  // If `fn` fails, its error is the one to report.
+  tx.done.catch(ignore);
 
   try {
-    const result = dataSchema.safeParse(JSON.parse(json));
-
-    if (!result.success) {
-      return {
-        data: emptyData(),
-        error: new Error("Stored project data is invalid."),
-      };
+    const result = await fn(tx);
+    await tx.done;
+    return result;
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      // The transaction has already ended.
     }
 
-    return { data: result.data, error: null };
-  } catch {
-    return {
-      data: emptyData(),
-      error: new Error("Stored project data could not be read."),
-    };
+    throw error;
   }
 };
 
 /**
- * Loads the local database from storage. Invalid stored data is never
- * overwritten: `error` is set instead so the user's data can be recovered.
+ * The local database. It is opened on first use, and opened again if that
+ * failed or the connection was closed.
  */
-export const initDB = (storage: Storage = localStorage): Db => {
-  const db: Db = {
-    ...readData(storage),
-    refresh: () => {
-      Object.assign(db, readData(storage));
-    },
-    update: () => {
-      storage.setItem(LOCAL_STORE_KEY, JSON.stringify(db.data));
-    },
+export const initDB = (): Db => {
+  let connection: Promise<Connection> | null = null;
+
+  const open = () => {
+    if (!connection) {
+      const reset = () => {
+        connection = null;
+      };
+      connection = openConnection(reset);
+      connection.catch(reset);
+    }
+
+    return connection;
   };
 
-  return db;
+  return {
+    open,
+    read: async (fn) => runTransaction(await open(), "readonly", fn),
+    write: async (fn) => runTransaction(await open(), "readwrite", fn),
+  };
 };

@@ -7,7 +7,7 @@ import { createProjectMethods } from "./projects";
 import { createTaskMethods } from "./tasks";
 
 /**
- * Creates an `Api` backed by browser storage. Responses are delayed by
+ * Creates an `Api` backed by the browser's IndexedDB. Responses are delayed by
  * `delayMs` to mimic a network round trip. Results are mapped from stored
  * records into new objects, so callers never share references with storage.
  */
@@ -15,25 +15,17 @@ export const createLocalApi = (
   db: Db = initDB(),
   { delayMs = TIME_OUT_MS }: { delayMs?: number } = {},
 ): Api => {
-  const respond: LocalApiContext["respond"] = (fn) =>
-    new Promise((resolve, reject) => {
-      setTimeout(() => {
-        try {
-          // Reading, changing and saving happen in one synchronous step, so
-          // another tab cannot write in between.
-          db.refresh();
-
-          if (db.error) {
-            throw db.error;
-          }
-
-          resolve(fn());
-        } catch (error) {
-          reject(error);
-        }
-      }, delayMs);
-    });
-  const context: LocalApiContext = { db, respond };
+  const delay = () => new Promise((resolve) => setTimeout(resolve, delayMs));
+  const context: LocalApiContext = {
+    read: async (fn) => {
+      await delay();
+      return db.read(fn);
+    },
+    write: async (fn) => {
+      await delay();
+      return db.write(fn);
+    },
+  };
 
   return {
     ...createDocumentMethods(context),

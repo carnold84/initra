@@ -7,21 +7,40 @@ import {
 import { NotFoundError } from "../errors";
 import { DOCUMENT_CONTENT_VERSION } from "./constants";
 import { type LocalApiContext, parse } from "./context";
-import type { Db } from "./db";
+import type { ReadTx } from "./db";
 import { findProjectRecord } from "./projects";
-import { type DocumentRecord, toDocument, toDocumentSummary } from "./records";
+import {
+  type DocumentRecord,
+  documentRecordSchema,
+  parseRecord,
+  taskRecordSchema,
+  toDocument,
+  toDocumentSummary,
+} from "./records";
 
-export const findDocumentRecord = (
-  db: Db,
+export const findDocumentRecord = async (
+  tx: ReadTx,
   documentId: string,
-): DocumentRecord => {
-  const record = db.data.documents.find((d) => d.id === documentId);
+): Promise<DocumentRecord> => {
+  const record = await tx.objectStore("documents").get(documentId);
 
   if (!record) {
     throw new NotFoundError("Document not found.");
   }
 
-  return record;
+  return parseRecord(documentRecordSchema, record);
+};
+
+const projectDocuments = async (
+  tx: ReadTx,
+  projectId: string,
+): Promise<DocumentRecord[]> => {
+  const records = await tx
+    .objectStore("documents")
+    .index("by_project")
+    .getAll(projectId);
+
+  return records.map((record) => parseRecord(documentRecordSchema, record));
 };
 
 type DocumentMethods = Pick<
@@ -34,15 +53,15 @@ type DocumentMethods = Pick<
 >;
 
 export const createDocumentMethods = ({
-  db,
-  respond,
+  read,
+  write,
 }: LocalApiContext): DocumentMethods => ({
   createDocument: (projectId, input) =>
-    respond(() => {
-      findProjectRecord(db, projectId);
+    write(async (tx) => {
+      await findProjectRecord(tx, projectId);
       const { title, type } = parse(createDocumentInputSchema, input);
-      const siblings = db.data.documents.filter(
-        (d) => d.project_id === projectId && d.type === type,
+      const siblings = (await projectDocuments(tx, projectId)).filter(
+        (d) => d.type === type,
       );
       const now = new Date().toISOString();
       const record: DocumentRecord = {
@@ -57,34 +76,36 @@ export const createDocumentMethods = ({
         updated_at: now,
       };
 
-      db.data.documents = [...db.data.documents, record];
-      db.update();
+      await tx.objectStore("documents").add(record);
 
       return toDocument(record);
     }),
   deleteDocument: (documentId) =>
-    respond(() => {
-      const record = findDocumentRecord(db, documentId);
+    write(async (tx) => {
+      const record = await findDocumentRecord(tx, documentId);
       const now = new Date().toISOString();
 
-      db.data.documents = db.data.documents.filter((d) => d.id !== documentId);
-      db.data.tasks = db.data.tasks.map((t) =>
-        t.document_id === documentId
-          ? { ...t, document_id: null, updated_at: now }
-          : t,
-      );
-      db.update();
+      const tasks = tx.objectStore("tasks");
+      const assigned = (
+        await tasks.index("by_document").getAll(documentId)
+      ).map((task) => parseRecord(taskRecordSchema, task));
+
+      await Promise.all([
+        tx.objectStore("documents").delete(documentId),
+        ...assigned.map((task) =>
+          tasks.put({ ...task, document_id: null, updated_at: now }),
+        ),
+      ]);
 
       return toDocumentSummary(record);
     }),
   getDocument: (documentId) =>
-    respond(() => toDocument(findDocumentRecord(db, documentId))),
+    read(async (tx) => toDocument(await findDocumentRecord(tx, documentId))),
   getDocuments: (projectId) =>
-    respond(() => {
-      findProjectRecord(db, projectId);
+    read(async (tx) => {
+      await findProjectRecord(tx, projectId);
 
-      return db.data.documents
-        .filter((d) => d.project_id === projectId)
+      return (await projectDocuments(tx, projectId))
         .sort(
           (a, b) =>
             DOCUMENT_TYPES.indexOf(a.type) - DOCUMENT_TYPES.indexOf(b.type) ||
@@ -93,8 +114,8 @@ export const createDocumentMethods = ({
         .map(toDocumentSummary);
     }),
   updateDocument: (documentId, input) =>
-    respond(() => {
-      const record = findDocumentRecord(db, documentId);
+    write(async (tx) => {
+      const record = await findDocumentRecord(tx, documentId);
       const { content, title } = parse(updateDocumentInputSchema, input);
       const updatedRecord: DocumentRecord = {
         ...record,
@@ -103,10 +124,7 @@ export const createDocumentMethods = ({
         updated_at: new Date().toISOString(),
       };
 
-      db.data.documents = db.data.documents.map((d) =>
-        d.id === documentId ? updatedRecord : d,
-      );
-      db.update();
+      await tx.objectStore("documents").put(updatedRecord);
 
       return toDocument(updatedRecord);
     }),

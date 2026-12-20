@@ -11,6 +11,23 @@ import {
 } from "../contracts";
 
 /**
+ * Checks a record read from storage. A record that is not valid is never
+ * overwritten: every call that needs it fails instead, so it can be recovered.
+ */
+export const parseRecord = <T extends z.ZodType>(
+  schema: T,
+  value: unknown,
+): z.output<T> => {
+  const result = schema.safeParse(value);
+
+  if (!result.success) {
+    throw new Error("Stored project data is invalid.");
+  }
+
+  return result.data;
+};
+
+/**
  * A project as the local API keeps it in storage. This snake_case format is
  * what existing users already have saved, so change it only with a migration.
  */
