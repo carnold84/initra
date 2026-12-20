@@ -36,11 +36,15 @@ describe("features", () => {
     expect((await findTitle()).value).toBe("Login");
     expect(router.state.location.pathname).toBe(featurePath(login.id));
     expect(await screen.findByText("Sign in with email")).toBeTruthy();
+    const breadcrumb = screen.getByRole("navigation", { name: "breadcrumb" });
     expect(
-      within(screen.getByRole("navigation", { name: "breadcrumb" })).getByText(
-        "Login",
-      ),
-    ).toBeTruthy();
+      within(breadcrumb)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Alpha", "Features", "Login"]);
+    expect(
+      within(breadcrumb).getByText("Login").getAttribute("aria-current"),
+    ).toBe("page");
     expect(
       screen.getByRole("link", { name: "Login" }).hasAttribute("data-active"),
     ).toBe(true);

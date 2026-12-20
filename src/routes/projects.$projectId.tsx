@@ -5,6 +5,7 @@ import {
   Outlet,
   useMatches,
 } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { NotFoundError } from "@/api/errors";
 import { AppShellSidebarTrigger } from "@/components/layouts/app-shell";
 import {
@@ -41,10 +42,7 @@ export const Route = createFileRoute("/projects/$projectId")({
 function ProjectLayout() {
   const { projectId } = Route.useParams();
   const { data, isFetching } = useProject(projectId);
-  const Crumb = useMatches({
-    select: (matches) =>
-      matches.findLast((match) => match.staticData.crumb)?.staticData.crumb,
-  });
+  const crumbs = useMatches().flatMap((match) => match.staticData.crumbs ?? []);
 
   return (
     <div className="flex min-h-full grow flex-col">
@@ -55,7 +53,7 @@ function ProjectLayout() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                {Crumb ? (
+                {crumbs.length > 0 ? (
                   <BreadcrumbLink
                     render={
                       <Link params={{ projectId }} to="/projects/$projectId">
@@ -67,16 +65,23 @@ function ProjectLayout() {
                   <BreadcrumbPage>{data.name}</BreadcrumbPage>
                 )}
               </BreadcrumbItem>
-              {Crumb && (
-                <>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>
-                      {typeof Crumb === "string" ? Crumb : <Crumb />}
-                    </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </>
-              )}
+              {crumbs.map((Crumb, index) => {
+                const label = typeof Crumb === "string" ? Crumb : <Crumb />;
+
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: A crumb is identified by its level
+                  <Fragment key={index}>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      {index === crumbs.length - 1 ? (
+                        <BreadcrumbPage>{label}</BreadcrumbPage>
+                      ) : (
+                        label
+                      )}
+                    </BreadcrumbItem>
+                  </Fragment>
+                );
+              })}
             </BreadcrumbList>
           </Breadcrumb>
         </div>

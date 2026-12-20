@@ -42,9 +42,9 @@ declare module "@tanstack/react-router" {
   // biome-ignore lint/style/useConsistentTypeDefinitions: Module augmentation needs an interface
   interface StaticDataRouteOption {
     /**
-     * The label a route adds to the page's breadcrumb: text, or a component
-     * when the label depends on data.
+     * The levels a route adds to the page's breadcrumb, after those of its
+     * parent routes. Each is text, or a component when it depends on data.
      */
-    crumb?: string | ComponentType;
+    crumbs?: readonly (string | ComponentType)[];
   }
 }

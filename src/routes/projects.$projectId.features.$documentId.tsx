@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { NotFoundError } from "@/api/errors";
 import {
+  DOCUMENT_TYPE_INFO,
   DocumentCrumb,
   DocumentPage,
   documentQueryOptions,
@@ -36,7 +37,9 @@ export const Route = createFileRoute(
     // rather than open an old copy that the next edit would save again.
     staleReloadMode: "blocking",
   },
-  staticData: { crumb: FeatureCrumb },
+  staticData: {
+    crumbs: [DOCUMENT_TYPE_INFO.feature.pluralLabel, FeatureCrumb],
+  },
   // The open task lives in the URL, so it can be linked to and Back closes it.
   validateSearch: z.object({ task: z.string().optional() }),
 });
