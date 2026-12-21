@@ -35,8 +35,9 @@ This is a React and TypeScript application using Vite for development and buildi
 - Unit tests: `pnpm test`
 - Type check: `pnpm typecheck`
 - Lint: `pnpm lint`
-- Lint:fix: `pnpm lint:fix`
+- Lint:check: `pnpm lint:check`
 - Production build: `pnpm build`
+- Production preview: `pnpm preview`
 
 ## Architecture
 
@@ -51,6 +52,7 @@ This is a React and TypeScript application using Vite for development and buildi
 - Use existing error classes and response helpers.
 - Do not introduce a new state-management library.
 - Keep public functions documented when behavior is not obvious.
+- Keep comments to a minimum. The aim is for the code to explain itself.
 
 ## Testing
 

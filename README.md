@@ -17,8 +17,8 @@ pnpm dev
 | `pnpm build`      | Typecheck and build for production          |
 | `pnpm preview`    | Serve the production build                  |
 | `pnpm typecheck`  | Run the TypeScript compiler                 |
-| `pnpm lint`       | Check formatting and lint rules (read-only) |
-| `pnpm lint:fix`   | Apply safe formatting and lint fixes        |
+| `pnpm lint:check` | Check formatting and lint rules (read-only) |
+| `pnpm lint`       | Apply safe formatting and lint fixes        |
 | `pnpm test`       | Run the unit tests once                     |
 | `pnpm test:watch` | Run the unit tests in watch mode            |
 

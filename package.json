@@ -9,8 +9,8 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "dev": "vite",
-    "lint": "biome check .",
-    "lint:fix": "biome check --write .",
+    "lint": "biome check --write .",
+    "lint:check": "biome check .",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
