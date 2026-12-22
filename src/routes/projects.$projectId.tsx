@@ -34,7 +34,7 @@ function ProjectLayout() {
 
   return (
     <div className="flex min-h-full grow flex-col">
-      <header className="bg-background sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4">
+      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4">
         <div className="flex min-w-0 items-center gap-2">
           <AppShellSidebarTrigger className="shrink-0" />
           <Separator className="mr-2 h-4 self-center!" orientation="vertical" />

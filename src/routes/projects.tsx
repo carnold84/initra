@@ -3,6 +3,7 @@ import { Settings } from "lucide-react";
 import { DOCUMENT_TYPES } from "@/api/contracts";
 import { AppShell } from "@/components/layouts/app-shell";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { DocumentNav } from "@/features/documents";
 import {
   ProjectNav,
@@ -42,10 +43,11 @@ function ProjectsComponent() {
       nav={
         projectId && (
           <>
-            <ProjectNav projectId={projectId} />
             {DOCUMENT_TYPES.map((type) => (
               <DocumentNav key={type} projectId={projectId} type={type} />
             ))}
+            <Separator className="my-2" />
+            <ProjectNav projectId={projectId} />
           </>
         )
       }
